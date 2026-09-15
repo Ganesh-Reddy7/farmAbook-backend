@@ -1,120 +1,203 @@
 package com.farmabook.farmAbook.service;
 
-import com.farmabook.farmAbook.dto.UserDTO;
+import com.farmabook.farmAbook.dto.*;
 import com.farmabook.farmAbook.entity.Farmer;
+import com.farmabook.farmAbook.entity.Role;
 import com.farmabook.farmAbook.entity.User;
+import com.farmabook.farmAbook.entity.UserRole;
+import com.farmabook.farmAbook.exception.AccountDisabledException;
+import com.farmabook.farmAbook.exception.BadCredentialsException;
+import com.farmabook.farmAbook.profilecompletion.dto.RoleProfileStatusDTO;
+import com.farmabook.farmAbook.profilecompletion.service.ProfileCompletionService;
 import com.farmabook.farmAbook.repository.FarmerRepository;
+import com.farmabook.farmAbook.repository.RoleRepository;
 import com.farmabook.farmAbook.repository.UserRepository;
+import com.farmabook.farmAbook.repository.UserRoleRepository;
 import com.farmabook.farmAbook.tractor.service.TractorClientService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import com.farmabook.farmAbook.util.JwtUtil;
-
-
+import jakarta.transaction.Transactional;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class UserService {
 
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private FarmerRepository farmerRepository;
-
+    @Autowired
+    private RoleRepository roleRepository;
+    @Autowired
+    private UserRoleRepository userRoleRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
-
     @Autowired
     private JwtUtil jwtUtil;
-
     @Autowired
     private TractorClientService tractorClientService;
-
+    @Autowired
+    private LoginAttemptService loginAttemptService;
+    @Autowired
+    private ProfileCompletionService profileCompletionService;
+    @Autowired
+    private FarmerService farmerService;
 
     // Convert Entity → DTO
-    private UserDTO mapToDTO(User user) {
-        UserDTO dto = new UserDTO();
-        dto.setId(user.getId());
+    private SignupResponseDTO mapToDTO(User user) {
+        SignupResponseDTO dto = new SignupResponseDTO();
+        dto.setId(user.getUserId());
         dto.setUsername(user.getUsername());
         dto.setPhone(user.getPhone());
-        dto.setPassword(user.getPassword());
-        dto.setRole(user.getRole());
-        if (user.getFarmer() != null) {
-            dto.setFarmerId(user.getFarmer().getId());
-        }
+        dto.setEmail(user.getEmail());
+        dto.setRoles(user.getRoleNames());
+
+        dto.setUserRoles(
+                user.getUserRoles().stream()
+                        .map(ur -> new UserRoleResponseDTO(
+                                ur.getUserRoleId(),
+                                ur.getRole().getRoleId(),
+                                ur.getRole().getName()
+                        ))
+                        .collect(Collectors.toList())
+        );
+
+        dto.setIsPhoneVerified(user.getIsPhoneVerified());
+        dto.setIsEmailVerified(user.getIsEmailVerified());
         return dto;
     }
 
+    // Central lookup — reused by every method that needs the entity by UUID
+    public User findUserByUuid(UUID id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+    }
+
     // Create User
-    public UserDTO createUser(UserDTO dto) {
+    public SignupResponseDTO createUser(SignupRequestDTO dto) {
         if (userRepository.existsByPhone(dto.getPhone())) {
             throw new RuntimeException("Phone number already registered: " + dto.getPhone());
+        }
+        if (userRepository.existsByEmail(dto.getEmail())) {
+            throw new RuntimeException("Email already registered: " + dto.getEmail());
         }
 
         User user = new User();
         user.setUsername(dto.getUsername());
         user.setPhone(dto.getPhone());
-        // hash password
+        user.setEmail(dto.getEmail());
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
-        user.setRole(dto.getRole() != null ? dto.getRole().toUpperCase() : "FARMER");
 
         User savedUser = userRepository.save(user);
 
-        if ("FARMER".equalsIgnoreCase(savedUser.getRole())) {
-            Farmer farmer = new Farmer();
-            farmer.setName(savedUser.getUsername());
-            farmer.setPhoneNumber(savedUser.getPhone());
-            farmer.setUser(savedUser);
-            farmerRepository.save(farmer);
-            tractorClientService.ensureSystemClients(farmer , savedUser);
+        String requestedRole = (dto.getRoleType() != null && !dto.getRoleType().isBlank())
+                ? dto.getRoleType().toUpperCase()
+                : "FARMER";
+
+        assignRole(savedUser, requestedRole);
+
+        // In UserService.createUser, replace the inline Farmer creation with:
+        if ("FARMER".equals(requestedRole)) {
+            Farmer farmer = farmerService.createInitialFarmerProfile(savedUser);
+            tractorClientService.ensureSystemClients(farmer, savedUser);
         }
 
         return mapToDTO(savedUser);
     }
 
-    public UserDTO login(String phone, String password) {
+    // Assign a role to a user (idempotent)
+    public void assignRole(User user, String roleName) {
+        Role role = roleRepository.findByName(roleName)
+                .orElseThrow(() -> new RuntimeException("Unknown role: " + roleName));
+
+        if (userRoleRepository.existsByUser_UserIdAndRole_RoleId(user.getUserId(), role.getRoleId())) {
+            return; // already has this role
+        }
+
+        UserRole userRole = new UserRole();
+        userRole.setUser(user);
+        userRole.setRole(role);
+        userRoleRepository.save(userRole);
+    }
+
+    @Transactional
+    public SignupResponseDTO assignRoleToUser(UUID userId, String roleType) {
+        User user = findUserByUuid(userId);
+        String role = roleType.toUpperCase();
+        boolean alreadyHasRole = user.getRoleNames().contains(role);
+        assignRole(user, role); // existing method — idempotent, no-op if already assigned
+        // Role-specific onboarding side effects
+        if (!alreadyHasRole && "FARMER".equals(role)) {
+            farmerRepository.findByUser_UserId(userId).orElseGet(() -> {
+                Farmer farmer = new Farmer();
+                farmer.setUser(user);
+                farmer.setName(user.getUsername());
+                farmer.setPhoneNumber(user.getPhone());
+                Farmer saved = farmerRepository.save(farmer);
+                tractorClientService.ensureSystemClients(saved, user);
+                return saved;
+            });
+        }
+        // Future: else if ("VENDOR".equals(role)) { create VendorProfile similarly }
+
+        return mapToDTO(userRepository.findByUserId(userId).orElseThrow());
+    }
+
+    @Transactional
+    public AuthResponse login(String phone, String password) {
+        loginAttemptService.checkNotLocked(phone);
+
         User user = userRepository.findByPhone(phone)
-                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
+                .orElseThrow(() -> {
+                    loginAttemptService.recordFailure(phone);
+                    return new BadCredentialsException("Invalid phone or password");
+                });
+
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new AccountDisabledException("This account has been disabled");
+        }
 
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new RuntimeException("Invalid credentials");
+            loginAttemptService.recordFailure(phone);
+            throw new BadCredentialsException("Invalid phone or password");
         }
-        String token = jwtUtil.generateToken(String.valueOf(user.getId()), 60); // 60 minutes
-        UserDTO dto = mapToDTO(user);
-        dto.setPassword(null);
-        return dto;
+
+        loginAttemptService.recordSuccess(phone);
+
+        String token = jwtUtil.generateToken(user.getUserId().toString(), user.getRoleNames(), 60);
+        List<RoleProfileStatusDTO> profileStatus = profileCompletionService.getStatusForUser(user);
+
+        return new AuthResponse(token, mapToDTO(user), profileStatus);
     }
-    public List<UserDTO> getAllUsers() {
+
+    public List<SignupResponseDTO> getAllUsers() {
         return userRepository.findAll()
                 .stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
-    public UserDTO getUserById(Long id) {
-        return userRepository.findById(id)
-                .map(this::mapToDTO)
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+    public SignupResponseDTO getUserById(UUID id) {
+        return mapToDTO(findUserByUuid(id));
     }
 
-    public UserDTO updateUserRole(Long id, String newRole) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
-
-        user.setRole(newRole);
-        userRepository.save(user);
-
+    // Replaces old single-role update: now adds a role rather than overwriting
+    public SignupResponseDTO addUserRole(UUID id, String newRole) {
+        User user = findUserByUuid(id);
+        assignRole(user, newRole.toUpperCase());
         return mapToDTO(user);
     }
 
-    public void deleteUser(Long id) {
-        if (!userRepository.existsById(id)) {
-            throw new RuntimeException("User not found with id " + id);
-        }
-        userRepository.deleteById(id);
+    public void deleteUser(UUID id) {
+        User user = findUserByUuid(id); // throws with clear message if missing
+        userRepository.deleteById(user.getUserId());
     }
 }

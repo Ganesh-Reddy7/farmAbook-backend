@@ -15,7 +15,8 @@ public class ApiResponseUtil {
                         true,
                         message,
                         HttpStatus.OK.value(),
-                        data
+                        data,
+                        null
                 )
         );
     }
@@ -30,7 +31,8 @@ public class ApiResponseUtil {
                         true,
                         message != null ? message : status.getReasonPhrase(),
                         status.value(),
-                        data
+                        data,
+                        null
                 ),
                 status
         );
@@ -38,14 +40,15 @@ public class ApiResponseUtil {
 
     public static <T> ResponseEntity<ApiResponse<T>> error(
             HttpStatus status,
-            String message
-    ) {
+            String message,
+            String exMessage) {
         return new ResponseEntity<>(
                 new ApiResponse<>(
                         false,
                         message != null ? message : status.getReasonPhrase(),
                         status.value(),
-                        null
+                        null,
+                        exMessage // now actually included
                 ),
                 status
         );

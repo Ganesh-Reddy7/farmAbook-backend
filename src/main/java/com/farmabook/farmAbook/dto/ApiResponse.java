@@ -10,4 +10,5 @@ public class ApiResponse<T> {
     private String message;     // success / error message
     private int statusCode;     // HTTP status value
     private T response;         // actual data object
+    private String exMessage;
 }

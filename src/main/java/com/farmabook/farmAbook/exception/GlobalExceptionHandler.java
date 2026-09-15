@@ -1,16 +1,19 @@
 package com.farmabook.farmAbook.exception;
 
+import com.farmabook.farmAbook.dto.ApiResponse;
+import com.farmabook.farmAbook.util.ApiResponseUtil;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
-@ControllerAdvice
+@RestControllerAdvice
 public class GlobalExceptionHandler {
 
     // Handle ResourceNotFoundException
@@ -46,5 +49,25 @@ public class GlobalExceptionHandler {
         response.put("message", "Something went wrong: " + ex.getMessage());
         response.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBadCredentials(BadCredentialsException ex) {
+        return ApiResponseUtil.error(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", ex.getMessage());
+    }
+
+    @ExceptionHandler(AccountDisabledException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccountDisabled(AccountDisabledException ex) {
+        return ApiResponseUtil.error(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", ex.getMessage());
+    }
+
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccountLocked(AccountLockedException ex) {
+        return ApiResponseUtil.error(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",ex.getMessage());
+    }
+
+    @ExceptionHandler(ProfileIncompleteException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIncompleteProfile(ProfileIncompleteException ex) {
+        return ApiResponseUtil.error(HttpStatus.FORBIDDEN, "PROFILE_INCOMPLETE", ex.getMessage());
     }
 }

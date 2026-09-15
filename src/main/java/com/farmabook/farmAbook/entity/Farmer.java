@@ -1,44 +1,95 @@
 package com.farmabook.farmAbook.entity;
 
+import com.farmabook.farmAbook.enums.Gender;
+import com.farmabook.farmAbook.location.entity.District;
+import com.farmabook.farmAbook.location.entity.State;
+import com.farmabook.farmAbook.location.entity.SubDistrict;
+import com.farmabook.farmAbook.location.entity.Village;
 import jakarta.persistence.*;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
+@Data
+@Table(name = "farmer")
 public class Farmer {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
     private Long id;
 
+    @UuidGenerator
+    @Column(name = "farmer_id", updatable = false, nullable = false, unique = true)
+    private UUID farmerId;
+
     private String name;
-    private String location;
+
     private String phoneNumber;
 
-    // Link back to User
-    @OneToOne
-    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private LocalDate dateOfBirth;
+    private String location;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gender", length = 20)
+    private Gender gender;
+
+    @Column(unique = true, length = 12)
+    private String aadhaarNumber;
+
+    @Column(nullable = false)
+    private Integer profileSetupPercentage = 0;
+
+    @Column(name = "is_profile_complete", nullable = false)
+    private Boolean isProfileComplete = false;
+
+    private Double farmSizeAcres;
+
+    // Location hierarchy — proper relations instead of raw UUIDs
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "state_id", referencedColumnName = "id")
+    private State state;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "district_id", referencedColumnName = "id")
+    private District district;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sub_district_id", referencedColumnName = "id")
+    private SubDistrict subDistrict;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "village_id", referencedColumnName = "id")
+    private Village village;
+
+    private String pincode;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", referencedColumnName = "user_id", nullable = false, unique = true)
     private User user;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @OneToMany(mappedBy = "farmer", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Parcel> parcels = new ArrayList<>();
 
     @OneToMany(mappedBy = "farmer", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Investment> investments = new ArrayList<>();
 
-    // --- Getters and Setters ---
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
 
-    public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
-
-    public String getLocation() { return location; }
-    public void setLocation(String location) { this.location = location; }
-
-    public String getPhoneNumber() { return phoneNumber; }
-    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
-
-    public User getUser() { return user; }
-    public void setUser(User user) { this.user = user; }
-
-    public List<Investment> getInvestments() { return investments; }
-    public void setInvestments(List<Investment> investments) { this.investments = investments; }
+    @UpdateTimestamp
+    @Column(nullable = false)
+    private LocalDateTime updatedAt;
 }

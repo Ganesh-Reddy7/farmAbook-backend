@@ -1,0 +1,20 @@
+package com.farmabook.farmAbook.dto;
+
+import com.farmabook.farmAbook.enums.OnboardingStatus;
+import lombok.Data;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+@Data
+public class SignupResponseDTO {
+    private UUID id;
+    private String username;
+    private String phone;
+    private String email;
+    private Set<String> roles;
+    private List<UserRoleResponseDTO> userRoles;
+    private UUID farmerId;
+    private Boolean isPhoneVerified;
+    private Boolean isEmailVerified;
+}

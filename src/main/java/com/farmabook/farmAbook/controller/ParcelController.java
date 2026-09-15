@@ -1,0 +1,39 @@
+package com.farmabook.farmAbook.controller;
+
+import com.farmabook.farmAbook.dto.ApiResponse;
+import com.farmabook.farmAbook.dto.ParcelCreateRequestDTO;
+import com.farmabook.farmAbook.dto.ParcelResponseDTO;
+import com.farmabook.farmAbook.service.ParcelService;
+import com.farmabook.farmAbook.util.ApiResponseUtil;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+@RestController
+@RequestMapping("/api/parcels")
+public class ParcelController {
+
+    @Autowired ParcelService parcelService;
+
+    @PostMapping("/createParcel")
+    public ResponseEntity<ApiResponse<ParcelResponseDTO>> createParcel(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid ParcelCreateRequestDTO dto) {
+
+        ParcelResponseDTO response = parcelService.createParcel(userId, dto);
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Parcel added successfully", response);
+    }
+
+    @GetMapping("/getParcels")
+    public ResponseEntity<ApiResponse<List<ParcelResponseDTO>>> getMyParcels(
+            @AuthenticationPrincipal UUID userId) {
+
+        List<ParcelResponseDTO> parcels = parcelService.getMyParcels(userId);
+        return ApiResponseUtil.success(HttpStatus.OK, "Parcels fetched successfully", parcels);
+    }
+}

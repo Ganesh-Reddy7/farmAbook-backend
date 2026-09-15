@@ -1,16 +1,22 @@
 services:
-#  cassandra:
-#    image: 'cassandra:latest'
-#    environment:
-#      - 'CASSANDRA_DC=dc1'
-#      - 'CASSANDRA_ENDPOINT_SNITCH=GossipingPropertyFileSnitch'
-#    ports:
-#      - '9042'
   postgres:
-    image: 'postgres:latest'
+    image: pgvector/pgvector:pg16
+    container_name: farmabook-postgres
+    restart: unless-stopped
     environment:
-      - 'POSTGRES_DB=farmabook'
-      - 'POSTGRES_PASSWORD=Ganeshcb17'
-      - 'POSTGRES_USER=ganesh'
+      POSTGRES_DB: farmabook
+      POSTGRES_USER: ganesh
+      POSTGRES_PASSWORD: Ganeshcb17
     ports:
       - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ganesh -d farmabook"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    name: farmabook_postgres_data

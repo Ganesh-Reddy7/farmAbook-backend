@@ -2,15 +2,38 @@ package com.farmabook.farmAbook.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.UuidGenerator;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Data
 @Entity
-@Table(name = "users")
+@Table(
+        name = "users",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_users_uuid", columnNames = "user_id"),
+                @UniqueConstraint(name = "uk_users_phone", columnNames = "phone"),
+                @UniqueConstraint(name = "uk_users_email", columnNames = "email")
+        }
+)
 public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
     private Long id;
+
+    @UuidGenerator
+    @Column(name = "user_id", updatable = false, nullable = false, unique = true)
+    private UUID userId;
 
     @Column(nullable = false)
     private String username;
@@ -18,30 +41,37 @@ public class User {
     @Column(nullable = false, unique = true)
     private String phone;
 
+    @Column(nullable = false, unique = true)
+    private String email;
+
     @Column(nullable = false)
     private String password;
 
     @Column(nullable = false)
-    private String role = "FARMER"; // default role
+    private Boolean isActive = true;
 
-    // Bi-directional link to Farmer
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    private Farmer farmer;
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
 
-    public void setId(Long id) { this.id = id; }
+    @UpdateTimestamp
+    @Column(nullable = false)
+    private LocalDateTime updatedAt;
 
-    public void setUsername(String username) { this.username = username; }
+    @Column(nullable = false)
+    private Boolean isPhoneVerified = false;
 
-    public void setPhone(String phone) { this.phone = phone; }
+    @Column(nullable = false)
+    private Boolean isEmailVerified = false;
 
-    public void setPassword(String password) { this.password = password; }
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    private Set<UserRole> userRoles = new HashSet<>();
 
-    public void setRole(String role) { this.role = role; }
-
-    public void setFarmer(Farmer farmer) {
-        this.farmer = farmer;
-        if (farmer != null) {
-            farmer.setUser(this); // maintain both sides
-        }
+    public Set<String> getRoleNames() {
+        return userRoles.stream()
+                .map(ur -> ur.getRole().getName())
+                .collect(Collectors.toSet());
     }
 }

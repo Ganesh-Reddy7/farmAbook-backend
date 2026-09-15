@@ -33,8 +33,8 @@ public class TractorScheduleController {
         } catch (Exception e) {
             return ApiResponseUtil.error(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Failed to create tractor schedule"
-            );
+                    "Failed to create tractor schedule",
+                    "");
         }
     }
 

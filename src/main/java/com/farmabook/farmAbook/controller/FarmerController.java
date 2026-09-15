@@ -1,13 +1,19 @@
 package com.farmabook.farmAbook.controller;
 
+import com.farmabook.farmAbook.dto.ApiResponse;
 import com.farmabook.farmAbook.dto.FarmerDTO;
+import com.farmabook.farmAbook.dto.FarmerProfileUpdateDTO;
+import com.farmabook.farmAbook.dto.FarmerResponseDTO;
 import com.farmabook.farmAbook.service.FarmerService;
+import com.farmabook.farmAbook.util.ApiResponseUtil;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/farmers")
@@ -39,5 +45,14 @@ public class FarmerController {
     public ResponseEntity<Void> deleteFarmer(@PathVariable Long id) {
         farmerService.deleteFarmer(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/updatePersonalDetails")
+    public ResponseEntity<ApiResponse<FarmerResponseDTO>> updateMyFarmerDetails(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid FarmerProfileUpdateDTO dto) {
+        System.out.println("GKaaxx :: User ID :: " + userId);
+        FarmerResponseDTO response = farmerService.completePersonalDetails(userId, dto);
+        return ApiResponseUtil.success(HttpStatus.OK, "Farmer details updated successfully", response);
     }
 }

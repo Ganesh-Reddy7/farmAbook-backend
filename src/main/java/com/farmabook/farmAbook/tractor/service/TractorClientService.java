@@ -133,6 +133,7 @@ public class TractorClientService {
         dto.setPhone(client.getPhone());
         dto.setAddress(client.getAddress());
         dto.setNotes(client.getNotes());
+
         return dto;
     }
 }
