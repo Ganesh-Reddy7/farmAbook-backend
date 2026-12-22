@@ -69,6 +69,15 @@ public class InvestmentController {
         return ApiResponseUtil.success(HttpStatus.OK, "Investment deleted successfully", null);
     }
 
+    @PatchMapping("/{investmentId}/payment")
+    public ResponseEntity<ApiResponse<InvestmentDTO>> updatePaymentStatus(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId,
+            @RequestParam boolean paymentDone) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Payment status updated",
+                investmentService.updatePaymentStatus(userId, investmentId, paymentDone));
+    }
+
     @GetMapping("/financial-year/{year}")
     public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getByFinancialYear(
             @AuthenticationPrincipal UUID userId,

@@ -46,7 +46,7 @@ public class InvestmentService {
 
         Investment investment = new Investment();
         investment.setAmount(amount);
-        investment.setRemainingAmount(amount);
+        investment.setRemainingAmount(dto.isPaid() ? 0.0 : amount);
         investment.setDescription(dto.getDescription());
         investment.setFarmer(farmer);
         investment.setCropCycle(cycle);
@@ -136,6 +136,33 @@ public class InvestmentService {
         inv.setIsActive(false);
         investmentRepository.save(inv);
         cropCycleTotalsService.recalculate(inv.getCropCycle());
+    }
+
+    // ---- Mark a whole investment as paid or unpaid, including the wages of its workers ----
+    @Transactional
+    public InvestmentDTO updatePaymentStatus(UUID userId, UUID investmentId, boolean paymentDone) {
+        Farmer farmer = getOwnedFarmer(userId);
+        Investment inv = investmentRepository.findByInvestmentId(investmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Investment not found"));
+        if (!inv.getFarmer().getFarmerId().equals(farmer.getFarmerId())) {
+            throw new AccessDeniedException("You do not have permission to modify this investment");
+        }
+        if (!Boolean.TRUE.equals(inv.getIsActive())) {
+            throw new ResourceNotFoundException("Investment not found");
+        }
+
+        List<Worker> workers = workerRepository.findByInvestment_InvestmentId(investmentId);
+        workers.forEach(worker -> worker.setPaymentDone(paymentDone));
+        workerRepository.saveAll(workers);
+
+        // With workers, the unpaid amount is always the sum of their unpaid wages (see WorkerService)
+        double unpaid = workers.isEmpty()
+                ? Objects.requireNonNullElse(inv.getAmount(), 0.0)
+                : workers.stream().map(Worker::getWage).filter(Objects::nonNull).mapToDouble(Double::doubleValue).sum();
+        inv.setRemainingAmount(paymentDone ? 0.0 : unpaid);
+        Investment saved = investmentRepository.save(inv);
+        cropCycleTotalsService.recalculate(inv.getCropCycle());
+        return mapToDTO(saved);
     }
 
     // ---- Investments in a financial year (April 1 – March 31), for the logged-in farmer ----

@@ -14,4 +14,5 @@ public class InvestmentCreateRequestDTO {
 
     private String description;
     private String date; // yyyy-MM-dd
+    private boolean paid; // optional, false when left out
 }
