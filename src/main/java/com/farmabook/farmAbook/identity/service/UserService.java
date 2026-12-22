@@ -3,7 +3,6 @@ package com.farmabook.farmAbook.identity.service;
 import com.farmabook.farmAbook.common.exception.AccountDisabledException;
 import com.farmabook.farmAbook.common.exception.BadCredentialsException;
 import com.farmabook.farmAbook.common.security.JwtUtil;
-import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.farmer.service.FarmerService;
 import com.farmabook.farmAbook.identity.dto.AuthResponse;
@@ -17,7 +16,6 @@ import com.farmabook.farmAbook.identity.entity.UserRole;
 import com.farmabook.farmAbook.identity.repository.RoleRepository;
 import com.farmabook.farmAbook.identity.repository.UserRepository;
 import com.farmabook.farmAbook.identity.repository.UserRoleRepository;
-import com.farmabook.farmAbook.tractor.service.TractorClientService;
 
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -47,8 +45,6 @@ public class UserService {
     private PasswordEncoder passwordEncoder;
     @Autowired
     private JwtUtil jwtUtil;
-    @Autowired
-    private TractorClientService tractorClientService;
     @Autowired
     private LoginAttemptService loginAttemptService;
     @Autowired
@@ -116,8 +112,7 @@ public class UserService {
 
         // In UserService.createUser, replace the inline Farmer creation with:
         if ("FARMER".equals(requestedRole)) {
-            Farmer farmer = farmerService.createInitialFarmerProfile(savedUser);
-            tractorClientService.ensureSystemClients(farmer, savedUser);
+            farmerService.createInitialFarmerProfile(savedUser);
         }
 
         return mapToDTO(savedUser);
@@ -146,15 +141,7 @@ public class UserService {
         assignRole(user, role); // existing method — idempotent, no-op if already assigned
         // Role-specific onboarding side effects
         if (!alreadyHasRole && "FARMER".equals(role)) {
-            farmerRepository.findByUser_UserId(userId).orElseGet(() -> {
-                Farmer farmer = new Farmer();
-                farmer.setUser(user);
-                farmer.setName(user.getUsername());
-                farmer.setPhoneNumber(user.getPhone());
-                Farmer saved = farmerRepository.save(farmer);
-                tractorClientService.ensureSystemClients(saved, user);
-                return saved;
-            });
+            farmerRepository.findByUser_UserId(userId).orElseGet(() -> farmerService.createInitialFarmerProfile(user));
         }
         // Future: else if ("VENDOR".equals(role)) { create VendorProfile similarly }
 

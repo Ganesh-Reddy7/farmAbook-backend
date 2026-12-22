@@ -13,7 +13,9 @@ import com.farmabook.farmAbook.identity.enums.OnboardingStatus;
 import com.farmabook.farmAbook.land.entity.Parcel;
 import com.farmabook.farmAbook.land.repository.ParcelRepository;
 
+import com.farmabook.farmAbook.farmer.event.FarmerCreatedEvent;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,8 @@ public class FarmerService {
 
     @Autowired
     private ParcelRepository parcelRepository;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     public FarmerDTO createFarmer(FarmerDTO dto) {
         Farmer farmer = new Farmer();
@@ -55,7 +59,9 @@ public class FarmerService {
         farmer.setPhoneNumber(user.getPhone());
         farmer.setUser(user);
         profileCalculator.applyCompletionStatus(farmer); // sets percentage + isProfileComplete
-        return farmerRepository.save(farmer);
+        Farmer saved = farmerRepository.save(farmer);
+        eventPublisher.publishEvent(new FarmerCreatedEvent(saved));
+        return saved;
     }
 
     // Called when the user fills in personal details after signup

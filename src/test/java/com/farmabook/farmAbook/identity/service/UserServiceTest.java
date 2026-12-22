@@ -13,7 +13,6 @@ import com.farmabook.farmAbook.identity.entity.UserRole;
 import com.farmabook.farmAbook.identity.repository.RoleRepository;
 import com.farmabook.farmAbook.identity.repository.UserRepository;
 import com.farmabook.farmAbook.identity.repository.UserRoleRepository;
-import com.farmabook.farmAbook.tractor.service.TractorClientService;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,7 +41,6 @@ class UserServiceTest {
     @Mock private RoleRepository roleRepository;
     @Mock private UserRoleRepository userRoleRepository;
     @Mock private PasswordEncoder passwordEncoder;
-    @Mock private TractorClientService tractorClientService;
     @Mock private FarmerService farmerService;
     @Mock private FarmerRepository farmerRepository;
     @Mock private JwtUtil jwtUtil;

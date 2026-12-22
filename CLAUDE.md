@@ -32,7 +32,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 - Each module has its own `controller`, `service`, `repository`, `entity`, `dto` and `enums` packages, as needed.
 - Put new code in the module that owns the feature. Do not recreate top-level `controller` or `service` packages.
-- `common` must not depend on feature modules. Do not add new circular dependencies between modules.
+- `common` must not depend on feature modules. Do not add new circular dependencies between modules. `ModuleStructureTest` enforces both and lists the known exceptions.
+- When one module must react to another, publish an event (see `FarmerCreatedEvent`) instead of calling back into it.
 
 ## Legacy vs New Code
 
