@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.loan.repository;
 
 import com.farmabook.farmAbook.loan.entity.LoanPayment;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

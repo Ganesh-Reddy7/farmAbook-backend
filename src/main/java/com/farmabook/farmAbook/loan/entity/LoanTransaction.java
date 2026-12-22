@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.loan.entity;
 
-import com.farmabook.farmAbook.entity.Farmer;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.util.ArrayList;

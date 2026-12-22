@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.tractor.repository;
 
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;

@@ -1,0 +1,22 @@
+package com.farmabook.farmAbook.cultivation.dto;
+
+import com.farmabook.farmAbook.cultivation.enums.Season;
+
+import lombok.Data;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+@Data
+public class InvestmentDTO {
+    private UUID investmentId;
+    private Double amount;
+    private Double remainingAmount;
+    private String description;
+    private String date;
+    private UUID cycleId;
+    private String cropName;
+    private String cropDisplayName;
+    private Integer year;
+    private  Season season;
+}

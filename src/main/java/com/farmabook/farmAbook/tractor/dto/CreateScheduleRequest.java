@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.tractor.dto;
 
 import com.farmabook.farmAbook.tractor.enums.AreaUnit;
+
 import jakarta.validation.constraints.DecimalMin;
 import lombok.Data;
 import org.jetbrains.annotations.NotNull;

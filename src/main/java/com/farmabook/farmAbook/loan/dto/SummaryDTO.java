@@ -1,6 +1,5 @@
 package com.farmabook.farmAbook.loan.dto;
 
-import com.farmabook.farmAbook.loan.dto.LoanPaymentDTO;
 import java.util.List;
 import java.util.ArrayList;
 public class SummaryDTO {

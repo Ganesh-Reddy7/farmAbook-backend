@@ -15,11 +15,29 @@
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
+## Module Structure
+
+One Spring Boot application organised by feature. Base package: `com.farmabook.farmAbook`. Beans must be in it or below.
+
+| Module | Contents |
+|---|---|
+| `common` | Config, security, exceptions, `ApiResponse` |
+| `identity` | Users, roles, login, profile completion |
+| `farmer` | Farmer profile, `FarmerAccessService` |
+| `land` | Parcels, area conversion |
+| `cultivation` | Crop cycles, investments, workers |
+| `catalog` | Reference data: `location`, `crop` |
+| `loan`, `tractor`, `ai` | One feature each |
+| `legacy` | Old crops, returns and reports. Do not extend; to be retired |
+
+- Each module has its own `controller`, `service`, `repository`, `entity`, `dto` and `enums` packages, as needed.
+- Put new code in the module that owns the feature. Do not recreate top-level `controller` or `service` packages.
+- `common` must not depend on feature modules. Do not add new circular dependencies between modules.
+
 ## Legacy vs New Code
 
-- Base package: `com.farmabook.farmAbook`. Beans must be in it or below; `com.farmabook.config` is NOT scanned.
 - New pattern to copy: `ParcelService`, `InvestmentService`, `WorkerService`.
-- Legacy: Crop, ReturnEntry, Report, `loan`, `tractor` (Long IDs, client-sent `farmerId`).
+- Older style: the `legacy`, `loan` and `tractor` modules (Long IDs, client-sent `farmerId`).
 - `Crop` is legacy; `CropMetaData` maps to table `crops`. New work uses `ParcelCropCycle`.
 
 ## Architecture
@@ -27,7 +45,7 @@
 - Follow the existing layered architecture.
 - Maintain separation between Controller, Service and Repository layers.
 - Reuse existing DTOs, entities, services and utilities.
-- Follow existing package structures.
+- Follow the module structure above.
 - Do not introduce a new architecture without justification.
 
 ## Java Coding Standards

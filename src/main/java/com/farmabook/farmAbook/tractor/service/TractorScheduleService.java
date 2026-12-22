@@ -1,9 +1,11 @@
 package com.farmabook.farmAbook.tractor.service;
 
+import com.farmabook.farmAbook.tractor.dto.CreateScheduleRequest;
+import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
+import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
+
 import java.util.List;
 import java.util.UUID;
-import com.farmabook.farmAbook.tractor.dto.*;
-import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
 
 public interface TractorScheduleService {
 

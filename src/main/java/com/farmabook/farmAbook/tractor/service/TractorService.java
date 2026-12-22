@@ -1,19 +1,21 @@
 package com.farmabook.farmAbook.tractor.service;
 
-import com.farmabook.farmAbook.tractor.entity.Tractor;
-import com.farmabook.farmAbook.service.FarmerAccessService;
-import com.farmabook.farmAbook.entity.Farmer;
-import com.farmabook.farmAbook.tractor.entity.TractorExpense;
-import com.farmabook.farmAbook.tractor.entity.TractorActivity;
-import com.farmabook.farmAbook.tractor.repository.TractorRepository;
-import com.farmabook.farmAbook.tractor.repository.TractorExpenseRepository;
-import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
+import com.farmabook.farmAbook.tractor.dto.MonthlyStatsDTO;
+import com.farmabook.farmAbook.tractor.dto.MonthlyStatsResponse;
 import com.farmabook.farmAbook.tractor.dto.TractorDTO;
-import com.farmabook.farmAbook.tractor.dto.YearlyStatsResponse;
-import com.farmabook.farmAbook.tractor.dto.YearlyStatsDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorResponseDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorSummaryDTO;
-import com.farmabook.farmAbook.tractor.dto.*;
+import com.farmabook.farmAbook.tractor.dto.YearlyStatsDTO;
+import com.farmabook.farmAbook.tractor.dto.YearlyStatsResponse;
+import com.farmabook.farmAbook.tractor.entity.Tractor;
+import com.farmabook.farmAbook.tractor.entity.TractorActivity;
+import com.farmabook.farmAbook.tractor.entity.TractorExpense;
+import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
+import com.farmabook.farmAbook.tractor.repository.TractorExpenseRepository;
+import com.farmabook.farmAbook.tractor.repository.TractorRepository;
+
 import org.springframework.stereotype.Service;
 
 import java.util.List;

@@ -1,12 +1,13 @@
 package com.farmabook.farmAbook.loan.service;
 
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.loan.dto.InterestCalculationHistoryDTO;
 import com.farmabook.farmAbook.loan.dto.InterestCalculatorRequest;
 import com.farmabook.farmAbook.loan.dto.InterestCalculatorResponse;
 import com.farmabook.farmAbook.loan.entity.InterestCalculationHistory;
 import com.farmabook.farmAbook.loan.exception.LoanNotFoundException;
 import com.farmabook.farmAbook.loan.repository.InterestCalculationHistoryRepository;
-import com.farmabook.farmAbook.service.FarmerAccessService;
+
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

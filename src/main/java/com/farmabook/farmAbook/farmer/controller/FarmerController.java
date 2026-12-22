@@ -1,0 +1,59 @@
+package com.farmabook.farmAbook.farmer.controller;
+
+import com.farmabook.farmAbook.common.dto.ApiResponse;
+import com.farmabook.farmAbook.common.util.ApiResponseUtil;
+import com.farmabook.farmAbook.farmer.dto.FarmerDTO;
+import com.farmabook.farmAbook.farmer.dto.FarmerProfileUpdateDTO;
+import com.farmabook.farmAbook.farmer.dto.FarmerResponseDTO;
+import com.farmabook.farmAbook.farmer.service.FarmerService;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/farmers")
+public class FarmerController {
+
+    private final FarmerService farmerService;
+
+    public FarmerController(FarmerService farmerService) {
+        this.farmerService = farmerService;
+    }
+
+    @PostMapping
+    public ResponseEntity<FarmerDTO> createFarmer(@Valid @RequestBody FarmerDTO farmerDTO) {
+        FarmerDTO created = farmerService.createFarmer(farmerDTO);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<FarmerDTO>> getAllFarmers() {
+        return ResponseEntity.ok(farmerService.getAllFarmers());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<FarmerDTO> getFarmerById(@PathVariable Long id) {
+        return ResponseEntity.ok(farmerService.getFarmerById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteFarmer(@PathVariable Long id) {
+        farmerService.deleteFarmer(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/updatePersonalDetails")
+    public ResponseEntity<ApiResponse<FarmerResponseDTO>> updateMyFarmerDetails(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid FarmerProfileUpdateDTO dto) {
+        System.out.println("GKaaxx :: User ID :: " + userId);
+        FarmerResponseDTO response = farmerService.completePersonalDetails(userId, dto);
+        return ApiResponseUtil.success(HttpStatus.OK, "Farmer details updated successfully", response);
+    }
+}

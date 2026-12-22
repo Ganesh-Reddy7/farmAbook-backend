@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.loan.service;
 
-import com.farmabook.farmAbook.entity.Farmer;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.loan.dto.LoanPaymentDTO;
 import com.farmabook.farmAbook.loan.dto.LoanTransactionDTO;
 import com.farmabook.farmAbook.loan.entity.LoanPayment;
@@ -8,7 +9,7 @@ import com.farmabook.farmAbook.loan.entity.LoanTransaction;
 import com.farmabook.farmAbook.loan.exception.LoanNotFoundException;
 import com.farmabook.farmAbook.loan.repository.LoanPaymentRepository;
 import com.farmabook.farmAbook.loan.repository.LoanRepository;
-import com.farmabook.farmAbook.service.FarmerAccessService;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;

@@ -1,7 +1,11 @@
 package com.farmabook.farmAbook.loan.controller;
 
-import com.farmabook.farmAbook.config.SecurityConfig;
-import com.farmabook.farmAbook.entity.Farmer;
+import com.farmabook.farmAbook.common.config.SecurityConfig;
+import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
+import com.farmabook.farmAbook.common.security.JwtUtil;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.loan.entity.InterestCalculationHistory;
 import com.farmabook.farmAbook.loan.entity.LoanTransaction;
 import com.farmabook.farmAbook.loan.repository.InterestCalculationHistoryRepository;
@@ -10,10 +14,7 @@ import com.farmabook.farmAbook.loan.repository.LoanRepository;
 import com.farmabook.farmAbook.loan.service.InterestCalculatorService;
 import com.farmabook.farmAbook.loan.service.LoanService;
 import com.farmabook.farmAbook.loan.service.SummaryService;
-import com.farmabook.farmAbook.repository.FarmerRepository;
-import com.farmabook.farmAbook.security.JwtAuthenticationFilter;
-import com.farmabook.farmAbook.service.FarmerAccessService;
-import com.farmabook.farmAbook.util.JwtUtil;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -1,10 +1,11 @@
 package com.farmabook.farmAbook.tractor.controller;
 
-import com.farmabook.farmAbook.config.SecurityConfig;
-import com.farmabook.farmAbook.entity.Farmer;
-import com.farmabook.farmAbook.repository.FarmerRepository;
-import com.farmabook.farmAbook.security.JwtAuthenticationFilter;
-import com.farmabook.farmAbook.service.FarmerAccessService;
+import com.farmabook.farmAbook.common.config.SecurityConfig;
+import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
+import com.farmabook.farmAbook.common.security.JwtUtil;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
@@ -22,7 +23,7 @@ import com.farmabook.farmAbook.tractor.service.TractorExpenseService;
 import com.farmabook.farmAbook.tractor.service.TractorService;
 import com.farmabook.farmAbook.tractor.service.impl.DieselRateServiceImpl;
 import com.farmabook.farmAbook.tractor.service.impl.TractorScheduleServiceImpl;
-import com.farmabook.farmAbook.util.JwtUtil;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;

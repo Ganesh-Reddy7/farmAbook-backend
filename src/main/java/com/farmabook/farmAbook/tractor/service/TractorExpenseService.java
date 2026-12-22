@@ -1,16 +1,17 @@
 package com.farmabook.farmAbook.tractor.service;
 
-import com.farmabook.farmAbook.entity.Farmer;
-import com.farmabook.farmAbook.service.FarmerAccessService;
-import com.farmabook.farmAbook.tractor.dto.TractorExpenseDTO;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.ExpenseTrendRangeDTO;
-import com.farmabook.farmAbook.tractor.dto.YearlyExpenseDTO;
 import com.farmabook.farmAbook.tractor.dto.MonthlyExpenseDTO;
+import com.farmabook.farmAbook.tractor.dto.TractorExpenseDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorExpenseSummaryDTO;
+import com.farmabook.farmAbook.tractor.dto.YearlyExpenseDTO;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
 import com.farmabook.farmAbook.tractor.entity.TractorExpense;
 import com.farmabook.farmAbook.tractor.repository.TractorExpenseRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
+
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 

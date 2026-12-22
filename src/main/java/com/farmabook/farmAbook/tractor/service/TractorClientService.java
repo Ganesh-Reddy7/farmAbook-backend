@@ -1,15 +1,15 @@
 package com.farmabook.farmAbook.tractor.service;
 
-import com.farmabook.farmAbook.entity.Farmer;
-import com.farmabook.farmAbook.entity.User;
-import com.farmabook.farmAbook.service.FarmerAccessService;
-import com.farmabook.farmAbook.tractor.dto.TractorClientDTO;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
+import com.farmabook.farmAbook.identity.entity.User;
 import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
-import com.farmabook.farmAbook.tractor.entity.TractorClient;
+import com.farmabook.farmAbook.tractor.dto.TractorClientDTO;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
+import com.farmabook.farmAbook.tractor.entity.TractorClient;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
-import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
+import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;

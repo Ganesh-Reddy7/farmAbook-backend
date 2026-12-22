@@ -1,19 +1,20 @@
 package com.farmabook.farmAbook.tractor.service;
 
-import com.farmabook.farmAbook.entity.Farmer;
-import com.farmabook.farmAbook.service.FarmerAccessService;
-import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
-import com.farmabook.farmAbook.tractor.dto.ClientActivitySummaryDTO;
-import com.farmabook.farmAbook.tractor.dto.ActivityYearlyDataDTO;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.ActivityMonthlyDTO;
 import com.farmabook.farmAbook.tractor.dto.ActivityTrendRangeResponse;
+import com.farmabook.farmAbook.tractor.dto.ActivityYearlyDataDTO;
+import com.farmabook.farmAbook.tractor.dto.ClientActivitySummaryDTO;
+import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
-import com.farmabook.farmAbook.tractor.entity.TractorClient;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
+import com.farmabook.farmAbook.tractor.entity.TractorClient;
 import com.farmabook.farmAbook.tractor.enums.PaymentStatus;
 import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
-import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
+import com.farmabook.farmAbook.tractor.repository.TractorRepository;
+
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 

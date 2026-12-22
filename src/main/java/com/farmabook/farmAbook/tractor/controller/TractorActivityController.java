@@ -1,13 +1,14 @@
 package com.farmabook.farmAbook.tractor.controller;
 
-import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
+import com.farmabook.farmAbook.tractor.dto.ActivityTrendRangeResponse;
 import com.farmabook.farmAbook.tractor.dto.ClientActivitySummaryDTO;
+import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
 import com.farmabook.farmAbook.tractor.service.TractorActivityService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import com.farmabook.farmAbook.tractor.dto.ActivityTrendRangeResponse;
 
 import java.util.List;
 import java.util.UUID;

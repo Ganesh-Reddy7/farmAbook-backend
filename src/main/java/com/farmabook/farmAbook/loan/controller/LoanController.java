@@ -1,9 +1,10 @@
 package com.farmabook.farmAbook.loan.controller;
 
+import com.farmabook.farmAbook.loan.dto.LoanPaymentDTO;
 import com.farmabook.farmAbook.loan.dto.LoanTransactionDTO;
-import com.farmabook.farmAbook.loan.dto.*;
 import com.farmabook.farmAbook.loan.entity.LoanPayment;
 import com.farmabook.farmAbook.loan.service.LoanService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;

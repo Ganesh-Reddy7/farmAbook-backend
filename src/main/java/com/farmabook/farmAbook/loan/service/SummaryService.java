@@ -1,11 +1,14 @@
 package com.farmabook.farmAbook.loan.service;
 
-import com.farmabook.farmAbook.loan.dto.*;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
+import com.farmabook.farmAbook.loan.dto.LoanPaymentDTO;
+import com.farmabook.farmAbook.loan.dto.LoanTransactionDTO;
+import com.farmabook.farmAbook.loan.dto.SummaryDTO;
 import com.farmabook.farmAbook.loan.entity.LoanPayment;
 import com.farmabook.farmAbook.loan.entity.LoanTransaction;
 import com.farmabook.farmAbook.loan.repository.LoanPaymentRepository;
 import com.farmabook.farmAbook.loan.repository.LoanRepository;
-import com.farmabook.farmAbook.service.FarmerAccessService;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

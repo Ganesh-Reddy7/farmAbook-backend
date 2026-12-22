@@ -1,11 +1,12 @@
 package com.farmabook.farmAbook.loan.controller;
 
-import com.farmabook.farmAbook.dto.ApiResponse;
+import com.farmabook.farmAbook.common.dto.ApiResponse;
+import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.loan.dto.InterestCalculationHistoryDTO;
 import com.farmabook.farmAbook.loan.dto.InterestCalculatorRequest;
 import com.farmabook.farmAbook.loan.dto.InterestCalculatorResponse;
 import com.farmabook.farmAbook.loan.service.InterestCalculatorService;
-import com.farmabook.farmAbook.util.ApiResponseUtil;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

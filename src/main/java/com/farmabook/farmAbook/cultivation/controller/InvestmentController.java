@@ -1,0 +1,106 @@
+package com.farmabook.farmAbook.cultivation.controller;
+
+import com.farmabook.farmAbook.common.dto.ApiResponse;
+import com.farmabook.farmAbook.common.util.ApiResponseUtil;
+import com.farmabook.farmAbook.cultivation.dto.InvestmentCreateRequestDTO;
+import com.farmabook.farmAbook.cultivation.dto.InvestmentDTO;
+import com.farmabook.farmAbook.cultivation.dto.InvestmentWithWorkersRequestDTO;
+import com.farmabook.farmAbook.cultivation.dto.YearlyInvestmentSummaryDTO;
+import com.farmabook.farmAbook.cultivation.service.InvestmentService;
+
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/investments")
+public class InvestmentController {
+
+    @Autowired
+    private InvestmentService investmentService;
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<InvestmentDTO>> createInvestment(
+            @AuthenticationPrincipal UUID userId,
+            @RequestParam Double amount,
+            @Valid @RequestBody InvestmentCreateRequestDTO dto) {
+
+        InvestmentDTO created = investmentService.createInvestment(userId, amount, dto);
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Investment created successfully", created);
+    }
+
+    @PostMapping("/create-with-workers")
+    public ResponseEntity<ApiResponse<InvestmentDTO>> createInvestmentWithWorkers(
+            @AuthenticationPrincipal UUID userId,
+            @Valid @RequestBody InvestmentWithWorkersRequestDTO dto) {
+
+        InvestmentDTO created = investmentService.createInvestmentWithWorkers(userId, dto);
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Investment with workers created successfully", created);
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getMyInvestments(
+            @AuthenticationPrincipal UUID userId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getMyInvestments(userId));
+    }
+
+    @GetMapping("/{investmentId}")
+    public ResponseEntity<ApiResponse<InvestmentDTO>> getInvestmentById(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investment fetched successfully",
+                investmentService.getInvestmentById(userId, investmentId));
+    }
+
+    @DeleteMapping("/{investmentId}")
+    public ResponseEntity<ApiResponse<Void>> deleteInvestment(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId) {
+        investmentService.deleteInvestment(userId, investmentId);
+        return ApiResponseUtil.success(HttpStatus.OK, "Investment deleted successfully", null);
+    }
+
+    @GetMapping("/financial-year/{year}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getByFinancialYear(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable int year) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getMyInvestmentsByFinancialYear(userId, year));
+    }
+
+    @GetMapping("/financial-year/range/summary")
+    public ResponseEntity<ApiResponse<List<YearlyInvestmentSummaryDTO>>> getYearlySummary(
+            @AuthenticationPrincipal UUID userId,
+            @RequestParam int startYear,
+            @RequestParam int endYear) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Yearly summary fetched successfully",
+                investmentService.getYearlySummary(userId, startYear, endYear));
+    }
+
+    @GetMapping("/crop-cycle/{cycleId}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsByCycle(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID cycleId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsByCycle(userId, cycleId));
+    }
+
+    @GetMapping("/crop-cycle/{cycleId}/year/{year}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsByCycleAndYear(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID cycleId,
+            @PathVariable int year) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsByCycleAndYear(userId, cycleId, year));
+    }
+
+}

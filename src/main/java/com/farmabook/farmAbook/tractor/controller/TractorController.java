@@ -1,11 +1,12 @@
 package com.farmabook.farmAbook.tractor.controller;
 
+import com.farmabook.farmAbook.tractor.dto.MonthlyStatsResponse;
 import com.farmabook.farmAbook.tractor.dto.TractorDTO;
-import com.farmabook.farmAbook.tractor.dto.YearlyStatsResponse;
 import com.farmabook.farmAbook.tractor.dto.TractorResponseDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorSummaryDTO;
-import com.farmabook.farmAbook.tractor.dto.MonthlyStatsResponse;
+import com.farmabook.farmAbook.tractor.dto.YearlyStatsResponse;
 import com.farmabook.farmAbook.tractor.service.TractorService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;

@@ -1,11 +1,12 @@
 package com.farmabook.farmAbook.tractor.dto;
 
 import com.farmabook.farmAbook.tractor.enums.AreaUnit;
+import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
+
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
 
 @Getter
 @Setter

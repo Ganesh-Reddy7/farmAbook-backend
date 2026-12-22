@@ -1,6 +1,5 @@
 package com.farmabook.farmAbook.tractor.dto;
 
-import com.farmabook.farmAbook.tractor.dto.MonthlyExpenseDTO;
 
 import java.util.List;
 

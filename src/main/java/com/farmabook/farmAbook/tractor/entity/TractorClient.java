@@ -1,7 +1,8 @@
 package com.farmabook.farmAbook.tractor.entity;
 
-import com.farmabook.farmAbook.entity.Farmer;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
+
 import jakarta.persistence.*;
 import lombok.Data;
 

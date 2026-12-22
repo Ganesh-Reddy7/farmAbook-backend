@@ -1,12 +1,13 @@
 package com.farmabook.farmAbook.tractor.entity;
 
 import com.farmabook.farmAbook.tractor.enums.AreaUnit;
+import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
+
 import lombok.*;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
 
 
 @Data

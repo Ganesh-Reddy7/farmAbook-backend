@@ -1,6 +1,5 @@
 package com.farmabook.farmAbook.tractor.dto;
 
-import com.farmabook.farmAbook.tractor.dto.YearlyStatsDTO;
 import lombok.Data;
 import java.util.List;
 
