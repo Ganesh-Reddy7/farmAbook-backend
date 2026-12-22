@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.land.service;
 
+import com.farmabook.farmAbook.land.enums.AreaUnit;
 import com.farmabook.farmAbook.catalog.location.entity.Village;
 import com.farmabook.farmAbook.catalog.location.repository.VillageRepository;
 import com.farmabook.farmAbook.common.exception.ProfileIncompleteException;
@@ -107,6 +108,11 @@ public class ParcelService {
         parcel.setIsActive(false);
         parcelRepository.save(parcel);
         farmerService.recalculateFarmSize(farmer); // removed parcel's area must drop out of the total
+    }
+
+    /** Units a parcel in this state can be entered in, because their size in acres is known. */
+    public List<AreaUnit> getAreaUnits(String stateCode) {
+        return areaConversionService.supportedUnits(stateCode);
     }
 
     @Transactional(readOnly = true)

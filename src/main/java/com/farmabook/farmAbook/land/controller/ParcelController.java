@@ -5,6 +5,7 @@ import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.land.dto.ParcelCreateRequestDTO;
 import com.farmabook.farmAbook.land.dto.ParcelResponseDTO;
 import com.farmabook.farmAbook.land.dto.ParcelStatusResponseDTO;
+import com.farmabook.farmAbook.land.enums.AreaUnit;
 import com.farmabook.farmAbook.land.service.ParcelService;
 
 import jakarta.validation.Valid;
@@ -37,6 +38,11 @@ public class ParcelController {
 
         List<ParcelResponseDTO> parcels = parcelService.getMyParcels(userId);
         return ApiResponseUtil.success(HttpStatus.OK, "Parcels fetched successfully", parcels);
+    }
+
+    @GetMapping("/area-units")
+    public ResponseEntity<ApiResponse<List<AreaUnit>>> getAreaUnits(@RequestParam String stateCode) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Area units fetched successfully", parcelService.getAreaUnits(stateCode));
     }
 
     @DeleteMapping("/parcels/{parcelId}")

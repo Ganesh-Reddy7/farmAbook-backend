@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -16,22 +18,27 @@ public class AreaConversionService {
             AreaUnit.ACRE, BigDecimal.ONE,
             AreaUnit.HECTARE, new BigDecimal("2.47105"),
             AreaUnit.CENT, new BigDecimal("0.01"),
+            AreaUnit.GUNTHA, new BigDecimal("0.025"), // 40 guntha to the acre in every state that uses it
             AreaUnit.SQUARE_FEET, new BigDecimal("0.0000229568"),
             AreaUnit.SQUARE_METER, new BigDecimal("0.000247105")
     );
 
-    // State-dependent units (Bigha/Kanal/Marla/Guntha vary by state) —
-    // using commonly-cited approximate factors per state code; extend as needed.
-    // Falls back to a documented average if the state isn't in this map — flagged via the boolean return.
+    // Bigha, kanal and marla vary by state — using commonly-cited approximate factors; extend as needed.
+    // Keys are states.state_code, which holds the government (LGD) number, not letters such as "UP".
     private static final Map<String, Map<AreaUnit, BigDecimal>> STATE_FACTORS = Map.of(
-            "UP", Map.of(AreaUnit.BIGHA, new BigDecimal("0.625")),
-            "RJ", Map.of(AreaUnit.BIGHA, new BigDecimal("0.3958")),
-            "WB", Map.of(AreaUnit.BIGHA, new BigDecimal("0.3306")),
-            "PB", Map.of(AreaUnit.KANAL, new BigDecimal("0.125"), AreaUnit.MARLA, new BigDecimal("0.00625")),
-            "HR", Map.of(AreaUnit.KANAL, new BigDecimal("0.125"), AreaUnit.MARLA, new BigDecimal("0.00625")),
-            "KA", Map.of(AreaUnit.GUNTHA, new BigDecimal("0.025")),
-            "MH", Map.of(AreaUnit.GUNTHA, new BigDecimal("0.025"))
+            "9", Map.of(AreaUnit.BIGHA, new BigDecimal("0.625")),   // Uttar Pradesh
+            "8", Map.of(AreaUnit.BIGHA, new BigDecimal("0.3958")),  // Rajasthan
+            "19", Map.of(AreaUnit.BIGHA, new BigDecimal("0.3306")), // West Bengal
+            "3", Map.of(AreaUnit.KANAL, new BigDecimal("0.125"), AreaUnit.MARLA, new BigDecimal("0.00625")), // Punjab
+            "6", Map.of(AreaUnit.KANAL, new BigDecimal("0.125"), AreaUnit.MARLA, new BigDecimal("0.00625"))  // Haryana
     );
+
+    /** Units {@link #toAcres} can convert in this state. */
+    public List<AreaUnit> supportedUnits(String stateCode) {
+        return Arrays.stream(AreaUnit.values())
+                .filter(unit -> toAcres(BigDecimal.ONE, unit, stateCode).areaInAcres != null)
+                .toList();
+    }
 
     public static class ConversionResult {
         public final BigDecimal areaInAcres;
@@ -52,7 +59,7 @@ public class AreaConversionService {
         }
 
         // State-dependent unit — look up by state code
-        Map<AreaUnit, BigDecimal> factorsForState = STATE_FACTORS.get(stateCode);
+        Map<AreaUnit, BigDecimal> factorsForState = stateCode == null ? null : STATE_FACTORS.get(stateCode);
         if (factorsForState != null && factorsForState.containsKey(unit)) {
             return new ConversionResult(
                     area.multiply(factorsForState.get(unit)).setScale(4, RoundingMode.HALF_UP),
