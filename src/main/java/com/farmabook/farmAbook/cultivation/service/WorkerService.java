@@ -25,7 +25,7 @@ public class WorkerService {
     @Autowired private WorkerRepository workerRepository;
     @Autowired private InvestmentRepository investmentRepository;
     @Autowired private FarmerRepository farmerRepository;
-    @Autowired private InvestmentService investmentService;
+    @Autowired private CropCycleTotalsService cropCycleTotalsService;
 
     // ---- Add a single worker to an existing investment ----
     @Transactional
@@ -237,11 +237,7 @@ public class WorkerService {
         investment.setRemainingAmount(remaining);
         investmentRepository.save(investment);
 
-        if (investment.getCropCycle() != null) {
-            investmentService.recalculateCycleFinancials(
-                    investment.getCropCycle()
-            );
-        }
+        cropCycleTotalsService.recalculate(investment.getCropCycle());
     }
 
     private WorkerDTO mapToDTO(Worker w) {

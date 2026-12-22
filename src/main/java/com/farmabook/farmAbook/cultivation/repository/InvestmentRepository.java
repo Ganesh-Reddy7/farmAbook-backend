@@ -46,5 +46,34 @@ public interface InvestmentRepository extends JpaRepository<Investment, Long> {
     @Query("SELECT COALESCE(SUM(i.amount), 0) FROM Investment i WHERE i.cropCycle.cycleId = :cycleId AND i.isActive = true")
     BigDecimal sumByCropCycle_CycleId(@Param("cycleId") UUID cycleId);
 
+    @Query("SELECT COALESCE(SUM(i.remainingAmount), 0) FROM Investment i WHERE i.cropCycle.cycleId = :cycleId AND i.isActive = true")
+    BigDecimal sumRemainingByCycle(@Param("cycleId") UUID cycleId);
 
+    @Query("""
+            SELECT i.date AS onDate, COALESCE(SUM(i.amount), 0) AS amount, COALESCE(SUM(i.remainingAmount), 0) AS remaining
+            FROM Investment i
+            WHERE i.farmer.farmerId = :farmerId AND i.isActive = true AND i.date BETWEEN :start AND :end
+            GROUP BY i.date""")
+    List<DailyTotals> sumByDate(@Param("farmerId") UUID farmerId,
+                                @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    // Investments without a crop cycle (legacy ones) are left out
+    @Query("""
+            SELECT i.cropCycle.crop.id AS cropId, COALESCE(SUM(i.amount), 0) AS amount
+            FROM Investment i
+            WHERE i.farmer.farmerId = :farmerId AND i.isActive = true AND i.date BETWEEN :start AND :end
+            GROUP BY i.cropCycle.crop.id""")
+    List<CropTotals> sumByCrop(@Param("farmerId") UUID farmerId,
+                               @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    interface DailyTotals {
+        LocalDate getOnDate();
+        BigDecimal getAmount();
+        BigDecimal getRemaining();
+    }
+
+    interface CropTotals {
+        UUID getCropId();
+        BigDecimal getAmount();
+    }
 }

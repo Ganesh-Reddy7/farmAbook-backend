@@ -25,7 +25,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `identity` | Users, roles, login, profile completion |
 | `farmer` | Farmer profile, `FarmerAccessService` |
 | `land` | Parcels, area conversion |
-| `cultivation` | Crop cycles, investments, workers |
+| `cultivation` | Crop cycles, investments, workers, crop returns, profit reports |
 | `catalog` | Reference data: `location`, `crop` |
 | `loan`, `tractor`, `ai` | One feature each |
 | `legacy` | Old crops, returns and reports. Do not extend; to be retired |
@@ -39,7 +39,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 - New pattern to copy: `ParcelService`, `InvestmentService`, `WorkerService`.
 - Older style: the `legacy`, `loan` and `tractor` modules (Long IDs, client-sent `farmerId`).
-- `Crop` is legacy; `CropMetaData` maps to table `crops`. New work uses `ParcelCropCycle`.
+- `Crop` is legacy; `CropMetaData` maps to table `crops`. New work uses `ParcelCropCycle`, `CropReturn` (not `ReturnEntry`) and `CultivationReportService` (not `ReportService`).
+- The financial year is April to March. Use `FinancialYear`; do not hardcode the dates. The `legacy` module still uses May.
 
 ## Architecture
 
@@ -80,7 +81,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 ## Database Migrations
 
 - There is no migration tool, and `ddl-auto` is `validate`.
-- Entity changes need matching SQL. Show it to the user before applying it.
+- Entity changes need matching SQL in `db/`, named `<date>-<change>.sql`. Show it to the user before applying it.
 - Explain migration impact before applying changes.
 
 ## API Development
@@ -111,7 +112,6 @@ Remove each entry once it is fixed.
 - The JWT key is regenerated on restart; `jwt.secret` is unused.
 - Crop, return, report, farmer and user endpoints do not check ownership. `loan` and `tractor` endpoints do; use `FarmerAccessService` the same way for the rest.
 - `UserRepository` declares a UUID key, but `User`'s `@Id` is Long. Use `findByUserId`, not `findById`.
-- Financial year start is inconsistent: April for investments, May for crops, returns and reports. Ask before adding financial-year logic.
 
 ## Important Restrictions
 

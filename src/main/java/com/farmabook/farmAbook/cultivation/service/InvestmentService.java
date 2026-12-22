@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.cultivation.service;
 
 import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
+import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.cultivation.dto.InvestmentCreateRequestDTO;
 import com.farmabook.farmAbook.cultivation.dto.InvestmentDTO;
 import com.farmabook.farmAbook.cultivation.dto.InvestmentWithWorkersRequestDTO;
@@ -21,7 +22,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.ArrayList;
@@ -36,6 +36,7 @@ public class InvestmentService {
     @Autowired private FarmerRepository farmerRepository;
     @Autowired private WorkerRepository workerRepository;
     @Autowired private ParcelCropCycleRepository parcelCropCycleRepository;
+    @Autowired private CropCycleTotalsService cropCycleTotalsService;
 
     // ---- Create investment without workers ----
     @Transactional
@@ -54,7 +55,7 @@ public class InvestmentService {
         }
 
         Investment saved = investmentRepository.save(investment);
-        recalculateCycleFinancials(cycle);
+        cropCycleTotalsService.recalculate(cycle);
 
         return mapToDTO(saved);
     }
@@ -94,7 +95,7 @@ public class InvestmentService {
             workerRepository.save(worker);
         }
 
-        recalculateCycleFinancials(cycle);
+        cropCycleTotalsService.recalculate(cycle);
         return mapToDTO(saved);
     }
 
@@ -134,16 +135,15 @@ public class InvestmentService {
 
         inv.setIsActive(false);
         investmentRepository.save(inv);
-        recalculateCycleFinancials(inv.getCropCycle());
+        cropCycleTotalsService.recalculate(inv.getCropCycle());
     }
 
     // ---- Investments in a financial year (April 1 – March 31), for the logged-in farmer ----
     @Transactional(readOnly = true)
     public List<InvestmentDTO> getMyInvestmentsByFinancialYear(UUID userId, int year) {
         Farmer farmer = getOwnedFarmer(userId);
-        LocalDate start = LocalDate.of(year, 4, 1);
-        LocalDate end = LocalDate.of(year + 1, 3, 31);
-        return investmentRepository.findByFarmer_FarmerIdAndDateBetweenAndIsActiveTrue(farmer.getFarmerId(), start, end)
+        FinancialYear fy = new FinancialYear(year);
+        return investmentRepository.findByFarmer_FarmerIdAndDateBetweenAndIsActiveTrue(farmer.getFarmerId(), fy.start(), fy.end())
                 .stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 
@@ -153,11 +153,10 @@ public class InvestmentService {
         Farmer farmer = getOwnedFarmer(userId);
         List<YearlyInvestmentSummaryDTO> summaries = new ArrayList<>();
         for (int year = startYear; year <= endYear; year++) {
-            LocalDate start = LocalDate.of(year, 4, 1);
-            LocalDate end = LocalDate.of(year + 1, 3, 31);
+            FinancialYear fy = new FinancialYear(year);
             Double total = investmentRepository
                     .findByFarmer_FarmerIdAndDateBetweenAndIsActiveTrue(
-                            farmer.getFarmerId(), start, end)
+                            farmer.getFarmerId(), fy.start(), fy.end())
                     .stream()
                     .map(Investment::getAmount)
                     .filter(Objects::nonNull)
@@ -183,10 +182,9 @@ public class InvestmentService {
     public List<InvestmentDTO> getInvestmentsByCycleAndYear(UUID userId, UUID cycleId, int year) {
         Farmer farmer = getOwnedFarmer(userId);
         getOwnedCycle(farmer, cycleId);
-        LocalDate start = LocalDate.of(year, 4, 1);
-        LocalDate end = LocalDate.of(year + 1, 3, 31);
+        FinancialYear fy = new FinancialYear(year);
         return investmentRepository
-                .findByCropCycle_CycleIdAndFarmer_FarmerIdAndDateBetweenAndIsActiveTrue(cycleId, farmer.getFarmerId(), start, end)
+                .findByCropCycle_CycleIdAndFarmer_FarmerIdAndDateBetweenAndIsActiveTrue(cycleId, farmer.getFarmerId(), fy.start(), fy.end())
                 .stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 
@@ -205,17 +203,6 @@ public class InvestmentService {
             throw new AccessDeniedException("You do not have permission to use this crop cycle");
         }
         return cycle;
-    }
-
-    // Recalculates ParcelCropCycle.totalInvestment/remainingInvestment from active Investment rows.
-    // NOTE: totalReturns/totalProduction still need ReturnEntry's actual fields — not wired here yet.
-    public void recalculateCycleFinancials(ParcelCropCycle cycle) {
-        BigDecimal totalInvestment = investmentRepository.sumByCropCycle_CycleId(cycle.getCycleId());
-        cycle.setTotalInvestment(totalInvestment != null ? totalInvestment : BigDecimal.ZERO);
-        cycle.setRemainingInvestment(
-                cycle.getTotalInvestment().subtract(cycle.getTotalReturns() != null ? cycle.getTotalReturns() : BigDecimal.ZERO)
-        );
-        parcelCropCycleRepository.save(cycle);
     }
 
     @Transactional

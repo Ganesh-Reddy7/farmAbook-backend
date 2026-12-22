@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * Ownership checks for legacy endpoints that still receive a Long farmerId from the client.
- * The farmer is always resolved from the JWT user; the client's id is only compared against it.
+ * Resolves the farmer from the JWT user. Legacy endpoints that still receive a Long farmerId from the
+ * client use requireOwnFarmer, which only compares that id against the logged-in farmer.
  */
 @Service
 public class FarmerAccessService {
@@ -22,10 +22,14 @@ public class FarmerAccessService {
         this.farmerRepository = farmerRepository;
     }
 
+    public Farmer requireFarmer(UUID userId) {
+        return farmerRepository.findByUser_UserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found for user " + userId));
+    }
+
     // Returns the logged-in user's farmer, or throws if farmerId is someone else's (or missing)
     public Farmer requireOwnFarmer(UUID userId, Long farmerId) {
-        Farmer farmer = farmerRepository.findByUser_UserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found for user " + userId));
+        Farmer farmer = requireFarmer(userId);
         if (!farmer.getId().equals(farmerId)) {
             throw new AccessDeniedException("You do not have permission to access this farmer's data");
         }
