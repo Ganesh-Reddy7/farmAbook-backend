@@ -8,9 +8,12 @@ import com.farmabook.farmAbook.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/tractor/schedule")
@@ -21,15 +24,18 @@ public class TractorScheduleController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> create(
+            @AuthenticationPrincipal UUID userId,
             @RequestBody CreateScheduleRequest request
     ) {
         try {
-            service.createSchedule(request);
+            service.createSchedule(userId, request);
             return ApiResponseUtil.success(
                     "Tractor schedule created successfully",
                     null
             );
 
+        } catch (AccessDeniedException e) {
+            throw e; // let GlobalExceptionHandler return 403
         } catch (Exception e) {
             return ApiResponseUtil.error(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -40,9 +46,10 @@ public class TractorScheduleController {
 
     @GetMapping("/farmer/{farmerId}")
     public ResponseEntity<ApiResponse<List<TractorScheduleResponse>>> getByFarmer(
+            @AuthenticationPrincipal UUID userId,
             @PathVariable Long farmerId
     ) {
-        List<TractorScheduleResponse> schedules = service.getSchedulesByFarmer(farmerId);
+        List<TractorScheduleResponse> schedules = service.getSchedulesByFarmer(userId, farmerId);
 
         return ApiResponseUtil.success(
                 "Schedules fetched successfully",
@@ -52,10 +59,11 @@ public class TractorScheduleController {
 
     @GetMapping("/farmer/status/{farmerId}")
     public ResponseEntity<ApiResponse<List<TractorScheduleResponse>>> getByFarmer(
+            @AuthenticationPrincipal UUID userId,
             @PathVariable Long farmerId,
             @RequestParam(required = false) TractorScheduleStatus status
     ) {
-        List<TractorScheduleResponse> data = service.getSchedulesByFarmer(farmerId, status);
+        List<TractorScheduleResponse> data = service.getSchedulesByFarmer(userId, farmerId, status);
 
         return ApiResponseUtil.success(
                 "Schedules fetched successfully",
@@ -65,10 +73,11 @@ public class TractorScheduleController {
 
     @PatchMapping("/{scheduleId}/updateStatus")
     public ResponseEntity<ApiResponse<TractorScheduleResponse>> updateStatus(
+            @AuthenticationPrincipal UUID userId,
             @PathVariable Long scheduleId,
             @RequestParam TractorScheduleStatus status
     ) {
-        TractorScheduleResponse updated = service.updateScheduleStatus(scheduleId, status);
+        TractorScheduleResponse updated = service.updateScheduleStatus(userId, scheduleId, status);
         return ApiResponseUtil.success("Status updated successfully", updated);
     }
 }

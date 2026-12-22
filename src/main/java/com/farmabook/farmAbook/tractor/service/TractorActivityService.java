@@ -1,7 +1,7 @@
 package com.farmabook.farmAbook.tractor.service;
 
 import com.farmabook.farmAbook.entity.Farmer;
-import com.farmabook.farmAbook.repository.FarmerRepository;
+import com.farmabook.farmAbook.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
 import com.farmabook.farmAbook.tractor.dto.ClientActivitySummaryDTO;
 import com.farmabook.farmAbook.tractor.dto.ActivityYearlyDataDTO;
@@ -18,6 +18,7 @@ import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.time.Month;
 import java.util.Map;
@@ -30,27 +31,46 @@ public class TractorActivityService {
 
     private final TractorActivityRepository activityRepository;
     private final TractorRepository tractorRepository;
-    private final FarmerRepository farmerRepository;
+    private final FarmerAccessService farmerAccessService;
     private final TractorClientRepository clientRepository;
 
     public TractorActivityService(
             TractorActivityRepository activityRepository,
             TractorRepository tractorRepository,
-            FarmerRepository farmerRepository,
+            FarmerAccessService farmerAccessService,
             TractorClientRepository clientRepository
     ) {
         this.activityRepository = activityRepository;
         this.tractorRepository = tractorRepository;
-        this.farmerRepository = farmerRepository;
+        this.farmerAccessService = farmerAccessService;
         this.clientRepository = clientRepository;
     }
 
-    public TractorActivity createActivity(TractorActivityDTO dto) {
-        Tractor tractor = tractorRepository.findById(dto.getTractorId())
-                .orElseThrow(() -> new EntityNotFoundException("Tractor not found with id " + dto.getTractorId()));
+    private Tractor getOwnedTractor(UUID userId, Long id) {
+        Tractor tractor = tractorRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Tractor not found with id " + id));
+        farmerAccessService.requireOwnFarmer(userId, tractor.getFarmer().getId());
+        return tractor;
+    }
 
-        Farmer farmer = farmerRepository.findById(dto.getFarmerId())
-                .orElseThrow(() -> new EntityNotFoundException("Farmer not found with id " + dto.getFarmerId()));
+    private TractorClient getOwnedClient(UUID userId, Long id) {
+        TractorClient client = clientRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Client not found with id " + id));
+        farmerAccessService.requireOwnFarmer(userId, client.getFarmer().getId());
+        return client;
+    }
+
+    private TractorActivity getOwnedActivity(UUID userId, Long id) {
+        TractorActivity activity = activityRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Activity not found with id " + id));
+        farmerAccessService.requireOwnFarmer(userId, activity.getFarmer().getId());
+        return activity;
+    }
+
+    public TractorActivity createActivity(UUID userId, TractorActivityDTO dto) {
+        Tractor tractor = getOwnedTractor(userId, dto.getTractorId());
+
+        Farmer farmer = farmerAccessService.requireOwnFarmer(userId, dto.getFarmerId());
 
         TractorActivity activity = new TractorActivity();
         activity.setTractor(tractor);
@@ -63,7 +83,7 @@ public class TractorActivityService {
         activity.setNotes(dto.getNotes());
 
         if (dto.getClientId() != null) {
-            TractorClient client = clientRepository.findById(dto.getClientId()).orElseThrow(() -> new EntityNotFoundException("Client not found with id " + dto.getClientId()));
+            TractorClient client = getOwnedClient(userId, dto.getClientId());
             activity.setClient(client);
             activity.setClientName(client.getName());
         } else {
@@ -88,9 +108,8 @@ public class TractorActivityService {
         return activityRepository.save(activity);
     }
 
-    public TractorActivity addPayment(Long activityId, Double paymentAmount) {
-        TractorActivity activity = activityRepository.findById(activityId)
-                .orElseThrow(() -> new EntityNotFoundException("Activity not found with id " + activityId));
+    public TractorActivity addPayment(UUID userId, Long activityId, Double paymentAmount) {
+        TractorActivity activity = getOwnedActivity(userId, activityId);
 
         double newPaid = activity.getAmountPaid() + paymentAmount;
         double remaining = Math.max(activity.getAmountEarned() - newPaid, 0.0);
@@ -110,15 +129,14 @@ public class TractorActivityService {
     }
 
     // ✅ Delete activity
-    public void deleteActivity(Long id) {
-        if (!activityRepository.existsById(id)) {
-            throw new EntityNotFoundException("Activity not found with id " + id);
-        }
+    public void deleteActivity(UUID userId, Long id) {
+        getOwnedActivity(userId, id);
         activityRepository.deleteById(id);
     }
 
     // ✅ Get activities by tractor
-    public List<TractorActivityDTO> getActivitiesByTractor(Long tractorId) {
+    public List<TractorActivityDTO> getActivitiesByTractor(UUID userId, Long tractorId) {
+        getOwnedTractor(userId, tractorId);
         return activityRepository.findByTractorId(tractorId)
                 .stream()
                 .map(this::toDTO)
@@ -126,14 +144,16 @@ public class TractorActivityService {
     }
 
     // ✅ Get activities by farmer
-    public List<TractorActivityDTO> getActivitiesByFarmer(Long farmerId) {
+    public List<TractorActivityDTO> getActivitiesByFarmer(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         return activityRepository.findByFarmerId(farmerId)
                 .stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
 
-    public ClientActivitySummaryDTO getActivitiesByClient(Long clientId) {
+    public ClientActivitySummaryDTO getActivitiesByClient(UUID userId, Long clientId) {
+        getOwnedClient(userId, clientId);
 
         List<TractorActivity> activities = activityRepository.findByClientId(clientId);
 
@@ -178,7 +198,8 @@ public class TractorActivityService {
         return summary;
     }
 
-    public ActivityTrendRangeResponse getActivityTrendRange(Long farmerId, int startYear, int endYear) {
+    public ActivityTrendRangeResponse getActivityTrendRange(UUID userId, Long farmerId, int startYear, int endYear) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
 
         ActivityTrendRangeResponse response = new ActivityTrendRangeResponse();
         response.setFarmerId(farmerId);
@@ -242,7 +263,8 @@ public class TractorActivityService {
         return response;
     }
 
-    public ClientActivitySummaryDTO getActivitiesByFarmer(Long farmerId, Integer year, Integer month) {
+    public ClientActivitySummaryDTO getActivitiesByFarmer(UUID userId, Long farmerId, Integer year, Integer month) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         // Fetch from DB
         List<TractorActivity> activities =
                 activityRepository.findActivitiesFlexible(farmerId, year, month);

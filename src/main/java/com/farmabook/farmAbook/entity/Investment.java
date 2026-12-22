@@ -1,63 +1,70 @@
 package com.farmabook.farmAbook.entity;
 
 import jakarta.persistence.*;
-import java.time.LocalDate;
-import java.util.List;
+import lombok.Data;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.UuidGenerator;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Data
 @Entity
+@Table(name = "investment")
 public class Investment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
     private Long id;
+
+    @UuidGenerator
+    @Column(name = "investment_id", updatable = false, unique = true)
+    private UUID investmentId;
 
     private String description;
     private LocalDate date;
-    private Double amount;
-    private Double remainingAmount; // ✅ new field
 
+    @Column(name = "amount")
+    private Double amount; // keep as Double for now — don't fight two migrations at once
+
+    private Double remainingAmount;
 
     @ManyToOne
     @JoinColumn(name = "farmer_id")
     private Farmer farmer;
 
-    @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Worker> workers;
-
-    @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ReturnEntry> returnEntries;
+    // OLD — keep temporarily so existing services still compile
     @ManyToOne
     @JoinColumn(name = "crop_id")
     private Crop crop;
 
-    // Getter & Setter
-    public Crop getCrop() { return crop; }
-    public void setCrop(Crop crop) { this.crop = crop; }
+    // NEW — add alongside, nullable for now
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cycle_id", referencedColumnName = "cycle_id")
+    private ParcelCropCycle cropCycle;
 
+    @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Worker> workers = new ArrayList<>();
 
-    // Getters & Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ReturnEntry> returnEntries = new ArrayList<>();
 
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
 
-    public LocalDate getDate() { return date; }
-    public void setDate(LocalDate date) { this.date = date; }
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
 
-    public Double getAmount() { return amount; }
-    public void setAmount(Double amount) { this.amount = amount; }
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
-    public Farmer getFarmer() { return farmer; }
-    public void setFarmer(Farmer farmer) { this.farmer = farmer; }
-
-    public List<Worker> getWorkers() { return workers; }
-    public void setWorkers(List<Worker> workers) { this.workers = workers; }
-
-    public List<ReturnEntry> getReturnEntries() { return returnEntries; }
-    public void setReturnEntries(List<ReturnEntry> returnEntries) { this.returnEntries = returnEntries; }
-
-    public Double getRemainingAmount() { return remainingAmount; }
-    public void setRemainingAmount(Double remainingAmount) { this.remainingAmount = remainingAmount; }
-
+    // ... getters/setters for everything, old style is fine to keep if @Data isn't safe to add yet
 }

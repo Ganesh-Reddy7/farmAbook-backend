@@ -4,16 +4,19 @@ import com.farmabook.farmAbook.dto.FarmerDTO;
 import com.farmabook.farmAbook.dto.FarmerProfileUpdateDTO;
 import com.farmabook.farmAbook.dto.FarmerResponseDTO;
 import com.farmabook.farmAbook.entity.Farmer;
+import com.farmabook.farmAbook.entity.Parcel;
 import com.farmabook.farmAbook.entity.User;
 import com.farmabook.farmAbook.enums.OnboardingStatus;
 import com.farmabook.farmAbook.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.location.entity.Village;
 import com.farmabook.farmAbook.location.repository.VillageRepository;
 import com.farmabook.farmAbook.repository.FarmerRepository;
+import com.farmabook.farmAbook.repository.ParcelRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -28,6 +31,9 @@ public class FarmerService {
 
     @Autowired
     private VillageRepository villageRepository;
+
+    @Autowired
+    private ParcelRepository parcelRepository;
 
     public FarmerDTO createFarmer(FarmerDTO dto) {
         Farmer farmer = new Farmer();
@@ -81,6 +87,24 @@ public class FarmerService {
         farmer.setSubDistrict(village.getSubDistrict());
         farmer.setDistrict(village.getSubDistrict().getDistrict());
         farmer.setState(village.getSubDistrict().getDistrict().getState());
+    }
+
+    // Recalculates Farmer.farmSizeAcres as the sum of all active parcels' areaInAcres
+    public void recalculateFarmSize(Farmer farmer) {
+        List<Parcel> activeParcels = parcelRepository.findByFarmer_FarmerId(farmer.getFarmerId())
+                .stream()
+                .filter(Parcel::getIsActive)
+                .collect(Collectors.toList());
+
+        BigDecimal totalAcres = activeParcels.stream()
+                .map(Parcel::getAreaInAcres)
+                .filter(java.util.Objects::nonNull) // skip parcels where conversion couldn't be computed
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        farmer.setFarmSizeAcres(totalAcres.doubleValue());
+
+        profileCalculator.applyCompletionStatus(farmer); // farm size affects completeness too
+        farmerRepository.save(farmer);
     }
 
     private FarmerResponseDTO mapToDTO(Farmer farmer) {

@@ -15,6 +15,7 @@ public class SignupResponseDTO {
     private Set<String> roles;
     private List<UserRoleResponseDTO> userRoles;
     private UUID farmerId;
+    private Long legacyFarmerId; // set at login only; for legacy endpoints that still take a Long farmerId
     private Boolean isPhoneVerified;
     private Boolean isEmailVerified;
 }

@@ -6,6 +6,7 @@ import com.farmabook.farmAbook.loan.dto.InterestCalculatorResponse;
 import com.farmabook.farmAbook.loan.entity.InterestCalculationHistory;
 import com.farmabook.farmAbook.loan.exception.LoanNotFoundException;
 import com.farmabook.farmAbook.loan.repository.InterestCalculationHistoryRepository;
+import com.farmabook.farmAbook.service.FarmerAccessService;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -20,6 +22,9 @@ public class InterestCalculatorService {
 
     @Autowired
     private InterestCalculationHistoryRepository historyRepository;
+
+    @Autowired
+    private FarmerAccessService farmerAccessService;
 
     public static class InterestDuration {
         int months;
@@ -54,9 +59,11 @@ public class InterestCalculatorService {
 
 
     public InterestCalculatorResponse calculateSimpleInterest(
+            UUID userId,
             InterestCalculatorRequest req
     ) {
         validate(req);
+        checkRequestFarmer(userId, req);
 
         double principal = req.getPrincipal();
         double monthlyRate = req.getRate() / 100.0;
@@ -82,9 +89,11 @@ public class InterestCalculatorService {
 
 
     public InterestCalculatorResponse calculateCompoundInterest(
+            UUID userId,
             InterestCalculatorRequest req
     ) {
         validate(req);
+        checkRequestFarmer(userId, req);
 
         double principal = req.getPrincipal();
         double monthlyRate = req.getRate() / 100.0;
@@ -122,6 +131,13 @@ public class InterestCalculatorService {
     private double calculateMonths(LocalDate start, LocalDate end) {
         long days = ChronoUnit.DAYS.between(start, end);
         return Math.floor(days / 30.0);
+    }
+
+    // farmerId is optional here; when sent, it must be the caller's own
+    private void checkRequestFarmer(UUID userId, InterestCalculatorRequest req) {
+        if (req.getFarmerId() != null) {
+            farmerAccessService.requireOwnFarmer(userId, req.getFarmerId());
+        }
     }
 
     private void validate(InterestCalculatorRequest req) {
@@ -177,9 +193,11 @@ public class InterestCalculatorService {
     }
 
     public List<InterestCalculationHistoryDTO> getHistoryByFarmerAndType(
+            UUID userId,
             Long farmerId,
             String calculationType
     ) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         return historyRepository.findByFarmerIdAndCalculationType(farmerId, calculationType.toUpperCase())
                 .stream()
                 .map(this::mapToDTO)
@@ -187,8 +205,10 @@ public class InterestCalculatorService {
     }
 
     public List<InterestCalculationHistoryDTO> getHistoryByFarmerId(
+            UUID userId,
             Long farmerId
     ) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         return historyRepository.findByFarmerId(farmerId)
                 .stream()
                 .map(this::mapToDTO)
@@ -213,16 +233,17 @@ public class InterestCalculatorService {
         dto.setFarmerId(h.getFarmerId());
         return dto;
     }
-    public void deleteHistoryById(Long historyId) {
-        if (!historyRepository.existsById(historyId)) {
-            throw new LoanNotFoundException("Interest calculation history not found");
-        }
+    public void deleteHistoryById(UUID userId, Long historyId) {
+        InterestCalculationHistory history = historyRepository.findById(historyId)
+                .orElseThrow(() -> new LoanNotFoundException("Interest calculation history not found"));
+        farmerAccessService.requireOwnFarmer(userId, history.getFarmerId());
 
         historyRepository.deleteById(historyId);
     }
 
     @Transactional
-    public void deleteHistoryByFarmerAndType(Long farmerId, String calculationType) {
+    public void deleteHistoryByFarmerAndType(UUID userId, Long farmerId, String calculationType) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         boolean exists = historyRepository.existsByFarmerIdAndCalculationType(farmerId, calculationType.toUpperCase());
         if (!exists) {
             throw new LoanNotFoundException(
@@ -235,7 +256,8 @@ public class InterestCalculatorService {
         );
     }
     @Transactional
-    public void deleteByFarmerId(Long farmerId) {
+    public void deleteByFarmerId(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
 
         boolean exists = historyRepository.existsByFarmerId(farmerId);
         if (!exists) {

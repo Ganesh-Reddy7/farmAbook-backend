@@ -1,7 +1,15 @@
 package com.farmabook.farmAbook.entity;
 
 import jakarta.persistence.*;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
+import org.hibernate.annotations.UuidGenerator;
 
+import java.math.BigDecimal;
+import java.util.UUID;
+
+@Data
 @Entity
 public class Worker {
 
@@ -11,12 +19,18 @@ public class Worker {
 
     private String name;
     private String role;
+
     private Double wage;
-    private boolean paymentDone = false; // ✅ add this field
 
+    private boolean paymentDone;
+    @UuidGenerator
+    @Column(name = "worker_id", updatable = false, nullable = false, unique = true)
+    private UUID workerId;
 
-    @ManyToOne
-    @JoinColumn(name = "investment_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "investment_id", referencedColumnName = "investment_id")
     private Investment investment;
 
     // Getters & Setters

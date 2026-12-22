@@ -1,14 +1,18 @@
 package com.farmabook.farmAbook.dto;
 
-import java.util.List;
+import lombok.Data;
 
+import java.util.List;
+import java.util.UUID;
+
+@Data
 public class PaymentUpdateRequest {
-    private List<Long> workerIds;
+    private List<UUID> workerIds;
     private boolean paymentDone;
 
     // getters & setters
-    public List<Long> getWorkerIds() { return workerIds; }
-    public void setWorkerIds(List<Long> workerIds) { this.workerIds = workerIds; }
+    public List<UUID> getWorkerIds() { return workerIds; }
+    public void setWorkerIds(List<UUID> workerIds) { this.workerIds = workerIds; }
     public boolean isPaymentDone() { return paymentDone; }
     public void setPaymentDone(boolean paymentDone) { this.paymentDone = paymentDone; }
 }

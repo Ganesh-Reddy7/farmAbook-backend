@@ -5,10 +5,12 @@ import com.farmabook.farmAbook.loan.entity.LoanPayment;
 import com.farmabook.farmAbook.loan.entity.LoanTransaction;
 import com.farmabook.farmAbook.loan.repository.LoanPaymentRepository;
 import com.farmabook.farmAbook.loan.repository.LoanRepository;
+import com.farmabook.farmAbook.service.FarmerAccessService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -24,7 +26,11 @@ public class SummaryService {
     @Autowired
     private LoanService loanService;
 
-    public SummaryDTO getFarmerSummary(Long farmerId) {
+    @Autowired
+    private FarmerAccessService farmerAccessService;
+
+    public SummaryDTO getFarmerSummary(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
 
         SummaryDTO summary = new SummaryDTO();
 
@@ -50,12 +56,12 @@ public class SummaryService {
 
         // ✅ Interest to be received (loans given)
         double interestToReceive = loansGiven.stream()
-                .mapToDouble(loan -> loanService.calculateCurrentInterest(loan.getId()))
+                .mapToDouble(loanService::calculateCurrentInterest)
                 .sum();
 
         // ✅ Interest to be paid (loans taken)
         double interestToPay = loansTaken.stream()
-                .mapToDouble(loan -> loanService.calculateCurrentInterest(loan.getId()))
+                .mapToDouble(loanService::calculateCurrentInterest)
                 .sum();
 
         summary.setInterestToReceive(interestToReceive);

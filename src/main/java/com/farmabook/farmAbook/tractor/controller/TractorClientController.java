@@ -6,9 +6,11 @@ import com.farmabook.farmAbook.tractor.dto.ClientActivitySummaryDTO;
 import com.farmabook.farmAbook.tractor.service.TractorClientService;
 import com.farmabook.farmAbook.tractor.service.TractorActivityService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/tractor-clients")
@@ -24,23 +26,23 @@ public class TractorClientController {
     }
 
     @PostMapping
-    public ResponseEntity<TractorClientDTO> addClient(@RequestBody TractorClientDTO dto) {
-        return ResponseEntity.ok(clientService.addClient(dto));
+    public ResponseEntity<TractorClientDTO> addClient(@AuthenticationPrincipal UUID userId, @RequestBody TractorClientDTO dto) {
+        return ResponseEntity.ok(clientService.addClient(userId, dto));
     }
 
     @GetMapping("/farmer/{farmerId}")
-    public ResponseEntity<List<TractorClientDTO>> getClients(@PathVariable Long farmerId) {
-        return ResponseEntity.ok(clientService.getClientsByFarmer(farmerId));
+    public ResponseEntity<List<TractorClientDTO>> getClients(@AuthenticationPrincipal UUID userId, @PathVariable Long farmerId) {
+        return ResponseEntity.ok(clientService.getClientsByFarmer(userId, farmerId));
     }
 
     @GetMapping("/client/{clientId}/activities")
-    public ResponseEntity<ClientActivitySummaryDTO> getActivitiesByClient(@PathVariable Long clientId) {
-        return ResponseEntity.ok(activityService.getActivitiesByClient(clientId));
+    public ResponseEntity<ClientActivitySummaryDTO> getActivitiesByClient(@AuthenticationPrincipal UUID userId, @PathVariable Long clientId) {
+        return ResponseEntity.ok(activityService.getActivitiesByClient(userId, clientId));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteClient(@PathVariable Long id) {
-        clientService.deleteClient(id);
+    public ResponseEntity<Void> deleteClient(@AuthenticationPrincipal UUID userId, @PathVariable Long id) {
+        clientService.deleteClient(userId, id);
         return ResponseEntity.noContent().build();
     }
 }

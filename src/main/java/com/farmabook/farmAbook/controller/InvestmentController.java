@@ -1,107 +1,101 @@
 package com.farmabook.farmAbook.controller;
 
-import com.farmabook.farmAbook.dto.InvestmentDTO;
-import com.farmabook.farmAbook.dto.InvestmentWorkerDTO;
-import com.farmabook.farmAbook.dto.YearlyInvestmentSummaryDTO;
+import com.farmabook.farmAbook.dto.*;
 import com.farmabook.farmAbook.service.InvestmentService;
+import com.farmabook.farmAbook.util.ApiResponseUtil;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/investments")
 public class InvestmentController {
 
-    private final InvestmentService investmentService;
-
-    public InvestmentController(InvestmentService investmentService) {
-        this.investmentService = investmentService;
-    }
+    @Autowired
+    private InvestmentService investmentService;
 
     @PostMapping
-    public ResponseEntity<InvestmentDTO> createInvestment(@Valid @RequestBody InvestmentDTO investmentDTO) {
-        InvestmentDTO created = investmentService.createInvestment(investmentDTO);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
-    }
+    public ResponseEntity<ApiResponse<InvestmentDTO>> createInvestment(
+            @AuthenticationPrincipal UUID userId,
+            @RequestParam Double amount,
+            @Valid @RequestBody InvestmentCreateRequestDTO dto) {
 
-    @GetMapping
-    public ResponseEntity<List<InvestmentDTO>> getAllInvestments() {
-        return ResponseEntity.ok(investmentService.getAllInvestments());
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<InvestmentDTO> getInvestmentById(@PathVariable Long id) {
-        return ResponseEntity.ok(investmentService.getInvestmentById(id));
-    }
-
-    @GetMapping("/farmer/{farmerId}")
-    public ResponseEntity<List<InvestmentDTO>> getInvestmentsByFarmer(@PathVariable Long farmerId) {
-        return ResponseEntity.ok(investmentService.getInvestmentsByFarmer(farmerId));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteInvestment(@PathVariable Long id) {
-        investmentService.deleteInvestment(id);
-        return ResponseEntity.noContent().build();
+        InvestmentDTO created = investmentService.createInvestment(userId, amount, dto);
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Investment created successfully", created);
     }
 
     @PostMapping("/create-with-workers")
-    public ResponseEntity<InvestmentDTO> createInvestmentWithWorkers(
-            @Valid @RequestBody InvestmentWorkerDTO dto) {
-        InvestmentDTO created = investmentService.createInvestmentWithWorkers(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    public ResponseEntity<ApiResponse<InvestmentDTO>> createInvestmentWithWorkers(
+            @AuthenticationPrincipal UUID userId,
+            @Valid @RequestBody InvestmentWithWorkersRequestDTO dto) {
+
+        InvestmentDTO created = investmentService.createInvestmentWithWorkers(userId, dto);
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Investment with workers created successfully", created);
     }
 
-    @GetMapping("/getInvestments/{year}")
-    public ResponseEntity<List<InvestmentDTO>> getInvestmentsByFinancialYear(@PathVariable int year) {
-        return ResponseEntity.ok(investmentService.getInvestmentsByFinancialYear(year));
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getMyInvestments(
+            @AuthenticationPrincipal UUID userId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getMyInvestments(userId));
     }
 
-    @GetMapping("/financial-year/{year}/flex")
-    public ResponseEntity<List<?>> getInvestmentsByFinancialYearFlex(
-            @PathVariable int year,
-            @RequestParam(defaultValue = "false") boolean includeWorkers,
-            @RequestParam(required = false) Long farmerId) {
-
-        return ResponseEntity.ok(
-                investmentService.getInvestmentsByFinancialYearwithWorkers(year, includeWorkers, farmerId)
-        );
+    @GetMapping("/{investmentId}")
+    public ResponseEntity<ApiResponse<InvestmentDTO>> getInvestmentById(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investment fetched successfully",
+                investmentService.getInvestmentById(userId, investmentId));
     }
 
-    @GetMapping("/financial-year/range/summary/{farmerId}")
-    public ResponseEntity<List<YearlyInvestmentSummaryDTO>> getYearlySummaryForFarmer(
-            @PathVariable Long farmerId,
+    @DeleteMapping("/{investmentId}")
+    public ResponseEntity<ApiResponse<Void>> deleteInvestment(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId) {
+        investmentService.deleteInvestment(userId, investmentId);
+        return ApiResponseUtil.success(HttpStatus.OK, "Investment deleted successfully", null);
+    }
+
+    @GetMapping("/financial-year/{year}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getByFinancialYear(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable int year) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getMyInvestmentsByFinancialYear(userId, year));
+    }
+
+    @GetMapping("/financial-year/range/summary")
+    public ResponseEntity<ApiResponse<List<YearlyInvestmentSummaryDTO>>> getYearlySummary(
+            @AuthenticationPrincipal UUID userId,
             @RequestParam int startYear,
             @RequestParam int endYear) {
-
-        return ResponseEntity.ok(
-                investmentService.getYearlySummaryForFarmer(farmerId, startYear, endYear)
-        );
+        return ApiResponseUtil.success(HttpStatus.OK, "Yearly summary fetched successfully",
+                investmentService.getYearlySummary(userId, startYear, endYear));
     }
 
-    @PostMapping("/crop/investments-by-year")
-    public ResponseEntity<List<InvestmentDTO>> getInvestmentsByCropAndYear(
-            @RequestBody Map<String, Object> request) {
-
-        Long farmerId = ((Number) request.get("farmerId")).longValue();
-        Long cropId = ((Number) request.get("cropId")).longValue();
-        int year = (Integer) request.get("year");
-
-        return ResponseEntity.ok(
-                investmentService.getInvestmentsByCropAndFarmerAndYear(
-                        cropId, farmerId, year
-                )
-        );
+    @GetMapping("/crop-cycle/{cycleId}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsByCycle(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID cycleId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsByCycle(userId, cycleId));
     }
 
-
-    @GetMapping("/crop/{cropId}")
-    public ResponseEntity<List<InvestmentDTO>> getInvestmentsByCrop(@PathVariable Long cropId) {
-        return ResponseEntity.ok(investmentService.getInvestmentsByCrop(cropId));
+    @GetMapping("/crop-cycle/{cycleId}/year/{year}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsByCycleAndYear(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID cycleId,
+            @PathVariable int year) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsByCycleAndYear(userId, cycleId, year));
     }
 
 }

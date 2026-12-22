@@ -18,6 +18,7 @@ import com.farmabook.farmAbook.util.JwtUtil;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -83,6 +84,15 @@ public class UserService {
 
     // Create User
     public SignupResponseDTO createUser(SignupRequestDTO dto) {
+        String requestedRole = (dto.getRoleType() != null && !dto.getRoleType().isBlank())
+                ? dto.getRoleType().toUpperCase()
+                : "FARMER";
+
+        // Registration is public — checked before anything is saved
+        if ("ADMIN".equals(requestedRole)) {
+            throw new AccessDeniedException("Cannot register with the ADMIN role");
+        }
+
         if (userRepository.existsByPhone(dto.getPhone())) {
             throw new RuntimeException("Phone number already registered: " + dto.getPhone());
         }
@@ -97,10 +107,6 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
 
         User savedUser = userRepository.save(user);
-
-        String requestedRole = (dto.getRoleType() != null && !dto.getRoleType().isBlank())
-                ? dto.getRoleType().toUpperCase()
-                : "FARMER";
 
         assignRole(savedUser, requestedRole);
 
@@ -175,7 +181,11 @@ public class UserService {
         String token = jwtUtil.generateToken(user.getUserId().toString(), user.getRoleNames(), 60);
         List<RoleProfileStatusDTO> profileStatus = profileCompletionService.getStatusForUser(user);
 
-        return new AuthResponse(token, mapToDTO(user), profileStatus);
+        SignupResponseDTO userDTO = mapToDTO(user);
+        farmerRepository.findByUser_UserId(user.getUserId())
+                .ifPresent(farmer -> userDTO.setLegacyFarmerId(farmer.getId()));
+
+        return new AuthResponse(token, userDTO, profileStatus);
     }
 
     public List<SignupResponseDTO> getAllUsers() {

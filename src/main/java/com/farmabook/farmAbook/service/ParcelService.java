@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.service;
 
 import com.farmabook.farmAbook.dto.ParcelCreateRequestDTO;
 import com.farmabook.farmAbook.dto.ParcelResponseDTO;
+import com.farmabook.farmAbook.dto.ParcelStatusResponseDTO;
 import com.farmabook.farmAbook.entity.Farmer;
 import com.farmabook.farmAbook.entity.Parcel;
 import com.farmabook.farmAbook.exception.ProfileIncompleteException;
@@ -10,6 +11,7 @@ import com.farmabook.farmAbook.location.repository.VillageRepository;
 import com.farmabook.farmAbook.repository.FarmerRepository;
 import com.farmabook.farmAbook.repository.ParcelRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ public class ParcelService {
     @Autowired private VillageRepository villageRepository;
     @Autowired private AreaConversionService areaConversionService;
     @Autowired private FarmerRepository farmerRepository;
+    @Autowired private FarmerService farmerService;
 
     @Transactional
     public ParcelResponseDTO createParcel(UUID userId, ParcelCreateRequestDTO dto) {
@@ -67,6 +70,7 @@ public class ParcelService {
         parcel.setCurrentCropType(dto.getCurrentCropType());
 
         Parcel saved = parcelRepository.save(parcel);
+        farmerService.recalculateFarmSize(farmer);
         return mapToParcelDTO(saved);
     }
 
@@ -80,6 +84,43 @@ public class ParcelService {
                 .filter(Parcel::getIsActive) // hide soft-deleted parcels
                 .map(this::mapToParcelDTO)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void deleteParcel(UUID userId, UUID parcelId) {
+        Farmer farmer = farmerRepository.findByUser_UserId(userId)
+                .orElseThrow(() -> new RuntimeException("Farmer profile not found for user " + userId));
+
+        Parcel parcel = parcelRepository.findByParcelId(parcelId)
+                .orElseThrow(() -> new RuntimeException("Parcel not found"));
+
+        // Ownership check — a farmer can only delete their own parcel
+        if (!parcel.getFarmer().getFarmerId().equals(farmer.getFarmerId())) {
+            throw new AccessDeniedException("You do not have permission to delete this parcel");
+        }
+
+        if (!Boolean.TRUE.equals(parcel.getIsActive())) {
+            return; // already deleted — idempotent, no-op
+        }
+        parcel.setIsActive(false);
+        parcelRepository.save(parcel);
+        farmerService.recalculateFarmSize(farmer); // removed parcel's area must drop out of the total
+    }
+
+    @Transactional(readOnly = true)
+    public ParcelStatusResponseDTO getParcelStatus(UUID userId) {
+        Farmer farmer = farmerRepository.findByUser_UserId(userId)
+                .orElseThrow(() -> new RuntimeException("Farmer profile not found for user " + userId));
+
+        long activeCount = parcelRepository.countByFarmer_FarmerIdAndIsActiveTrue(farmer.getFarmerId());
+        long inactiveCount = parcelRepository.countByFarmer_FarmerIdAndIsActiveFalse(farmer.getFarmerId());
+
+        return new ParcelStatusResponseDTO(
+                activeCount > 0,
+                activeCount,
+                inactiveCount,
+                activeCount + inactiveCount
+        );
     }
 
     private ParcelResponseDTO mapToParcelDTO(Parcel parcel) {

@@ -23,6 +23,5 @@ public class SignupRequestDTO {
     @Email(message = "Email must be valid")
     private String email;
 
-    @Pattern(regexp = "FARMER|ADMIN", message = "Role type must be FARMER, ADMIN, or CUSTOMER")
-    private String roleType; // optional; defaults to FARMER in service
+    private String roleType; // optional; defaults to FARMER. Checked in UserService against the roles table; ADMIN is rejected
 }

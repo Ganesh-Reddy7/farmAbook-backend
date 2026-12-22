@@ -70,4 +70,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleIncompleteProfile(ProfileIncompleteException ex) {
         return ApiResponseUtil.error(HttpStatus.FORBIDDEN, "PROFILE_INCOMPLETE", ex.getMessage());
     }
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
+        return ApiResponseUtil.error(HttpStatus.FORBIDDEN, "ACCESS_DENIED", ex.getMessage());
+    }
 }

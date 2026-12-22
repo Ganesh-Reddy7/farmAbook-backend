@@ -1,7 +1,7 @@
 package com.farmabook.farmAbook.tractor.service;
 
 import com.farmabook.farmAbook.entity.Farmer;
-import com.farmabook.farmAbook.repository.FarmerRepository;
+import com.farmabook.farmAbook.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.TractorExpenseDTO;
 import com.farmabook.farmAbook.tractor.dto.ExpenseTrendRangeDTO;
 import com.farmabook.farmAbook.tractor.dto.YearlyExpenseDTO;
@@ -15,6 +15,7 @@ import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 import java.time.Month;
 import java.util.Map;
 import java.util.HashMap;
@@ -26,25 +27,30 @@ public class TractorExpenseService {
 
     private final TractorExpenseRepository expenseRepository;
     private final TractorRepository tractorRepository;
-    private final FarmerRepository farmerRepository;
+    private final FarmerAccessService farmerAccessService;
 
     public TractorExpenseService(
             TractorExpenseRepository expenseRepository,
             TractorRepository tractorRepository,
-            FarmerRepository farmerRepository
+            FarmerAccessService farmerAccessService
     ) {
         this.expenseRepository = expenseRepository;
         this.tractorRepository = tractorRepository;
-        this.farmerRepository = farmerRepository;
+        this.farmerAccessService = farmerAccessService;
+    }
+
+    private Tractor getOwnedTractor(UUID userId, Long id) {
+        Tractor tractor = tractorRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Tractor not found with id " + id));
+        farmerAccessService.requireOwnFarmer(userId, tractor.getFarmer().getId());
+        return tractor;
     }
 
     // ✅ Save expense from DTO
-    public TractorExpenseDTO saveExpense(TractorExpenseDTO dto) {
-        Tractor tractor = tractorRepository.findById(dto.getTractorId())
-                .orElseThrow(() -> new EntityNotFoundException("Tractor not found with id " + dto.getTractorId()));
+    public TractorExpenseDTO saveExpense(UUID userId, TractorExpenseDTO dto) {
+        Tractor tractor = getOwnedTractor(userId, dto.getTractorId());
 
-        Farmer farmer = farmerRepository.findById(dto.getFarmerId())
-                .orElseThrow(() -> new EntityNotFoundException("Farmer not found with id " + dto.getFarmerId()));
+        Farmer farmer = farmerAccessService.requireOwnFarmer(userId, dto.getFarmerId());
 
         TractorExpense expense = new TractorExpense();
         expense.setTractor(tractor);
@@ -60,7 +66,8 @@ public class TractorExpenseService {
     }
 
     // ✅ Get expenses by farmer
-    public List<TractorExpenseDTO> getExpensesByFarmer(Long farmerId) {
+    public List<TractorExpenseDTO> getExpensesByFarmer(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         return expenseRepository.findByFarmerId(farmerId)
                 .stream()
                 .map(this::mapToDTO)
@@ -68,14 +75,16 @@ public class TractorExpenseService {
     }
 
     // ✅ Get expenses by tractor
-    public List<TractorExpenseDTO> getExpensesByTractor(Long tractorId) {
+    public List<TractorExpenseDTO> getExpensesByTractor(UUID userId, Long tractorId) {
+        getOwnedTractor(userId, tractorId);
         return expenseRepository.findByTractorId(tractorId)
                 .stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
-    public ExpenseTrendRangeDTO getExpenseTrendRange(Long farmerId, int startYear, int endYear) {
+    public ExpenseTrendRangeDTO getExpenseTrendRange(UUID userId, Long farmerId, int startYear, int endYear) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
 
         List<YearlyExpenseDTO> yearlyList = new ArrayList<>();
 
@@ -125,7 +134,8 @@ public class TractorExpenseService {
         return result;
     }
 
-    public TractorExpenseSummaryDTO getFarmerExpenseSummary(Long farmerId) {
+    public TractorExpenseSummaryDTO getFarmerExpenseSummary(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
 
         List<TractorExpense> expenses = expenseRepository.findByFarmer(farmerId);
 
@@ -158,7 +168,8 @@ public class TractorExpenseService {
         return dto;
     }
 
-    public List<TractorExpenseDTO> getExpensesByFilter(Long farmerId, Integer year, Integer month) {
+    public List<TractorExpenseDTO> getExpensesByFilter(UUID userId, Long farmerId, Integer year, Integer month) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
 
         List<TractorExpense> expenses = expenseRepository.findExpensesFlexible(farmerId, year, month);
 

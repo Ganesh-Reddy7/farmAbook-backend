@@ -1,57 +1,87 @@
 package com.farmabook.farmAbook.service;
 
 import com.farmabook.farmAbook.dto.WorkerDTO;
-import com.farmabook.farmAbook.entity.Worker;
+import com.farmabook.farmAbook.entity.Farmer;
 import com.farmabook.farmAbook.entity.Investment;
-import com.farmabook.farmAbook.exception.ResourceNotFoundException;
-import com.farmabook.farmAbook.repository.WorkerRepository;
+import com.farmabook.farmAbook.entity.Worker;
+import com.farmabook.farmAbook.dto.WorkerDTO;
+import com.farmabook.farmAbook.repository.FarmerRepository;
 import com.farmabook.farmAbook.repository.InvestmentRepository;
-import com.farmabook.farmAbook.repository.CropRepository;
+import com.farmabook.farmAbook.repository.WorkerRepository;
+import com.farmabook.farmAbook.service.InvestmentService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class WorkerService {
 
-    @Autowired
-    private WorkerRepository workerRepository;
+    @Autowired private WorkerRepository workerRepository;
+    @Autowired private InvestmentRepository investmentRepository;
+    @Autowired private FarmerRepository farmerRepository;
+    @Autowired private InvestmentService investmentService;
 
-    @Autowired
-    private InvestmentRepository investmentRepository;
+    // ---- Add a single worker to an existing investment ----
+    @Transactional
+    public WorkerDTO createWorker(UUID userId, UUID investmentId, WorkerDTO dto) {
+        Investment investment = getOwnedInvestment(userId, investmentId);
+        validateWageWithinBudget(investment, dto.getWage(), null);
 
-    @Autowired
-    private CropRepository cropRepository;
-
-    public WorkerDTO createWorker(WorkerDTO dto) {
         Worker worker = new Worker();
         worker.setName(dto.getName());
         worker.setRole(dto.getRole());
         worker.setWage(dto.getWage());
         worker.setPaymentDone(false);
+        worker.setInvestment(investment);
 
-        if (dto.getInvestmentId() != null) {
-            Investment inv = investmentRepository.findById(dto.getInvestmentId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Investment not found"));
-            worker.setInvestment(inv);
-        }
+        Worker saved = workerRepository.save(worker);
+        recalculateInvestmentAndCycle(investment);
 
-        workerRepository.save(worker);
-        dto.setId(worker.getId());
-        return dto;
+        return mapToDTO(saved);
     }
 
-    public List<WorkerDTO> addWorkersToInvestment(Long investmentId, List<WorkerDTO> workerDTOs) {
-        Investment investment = investmentRepository.findById(investmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Investment not found"));
+    // ---- Bulk add workers to an investment, validating total wage budget ----
+    @Transactional
+    public List<WorkerDTO> addWorkersToInvestment(UUID userId, UUID investmentId, List<WorkerDTO> workerDTOs) {
+        Investment investment = getOwnedInvestment(userId, investmentId);
 
-        double existingAssigned = workerRepository.findByInvestmentId(investmentId)
-                .stream().mapToDouble(Worker::getWage).sum();
-        double totalNew = workerDTOs.stream().mapToDouble(WorkerDTO::getWage).sum();
+        Double existingAssigned = workerRepository
+                .findByInvestment_InvestmentId(investmentId)
+                .stream()
+                .map(Worker::getWage)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .sum();
 
-        if (existingAssigned + totalNew > investment.getAmount()) {
-            throw new RuntimeException("Total assigned wages exceed investment amount!");
+        Double totalNew = workerDTOs.stream()
+                .map(WorkerDTO::getWage)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .sum();
+
+        Double amount = investment.getAmount() != null
+                ? investment.getAmount().doubleValue()
+                : 0.0;
+
+        Double totalAssigned = existingAssigned + totalNew;
+
+        if (totalAssigned > amount) {
+            throw new IllegalArgumentException(
+                    String.format(
+                            "Total assigned wages (%.2f existing + %.2f new = %.2f) exceed investment amount (%.2f)",
+                            existingAssigned,
+                            totalNew,
+                            totalAssigned,
+                            amount
+                    )
+            );
         }
 
         List<Worker> workers = workerDTOs.stream().map(dto -> {
@@ -65,84 +95,164 @@ public class WorkerService {
         }).collect(Collectors.toList());
 
         List<Worker> saved = workerRepository.saveAll(workers);
+        recalculateInvestmentAndCycle(investment);
+
         return saved.stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 
-    public List<WorkerDTO> getAllWorkers() {
-        return workerRepository.findAll().stream().map(this::mapToDTO).collect(Collectors.toList());
-    }
-
-    public WorkerDTO getWorkerById(Long id) {
-        Worker worker = workerRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Worker not found"));
-        return mapToDTO(worker);
-    }
-
-    public List<WorkerDTO> getWorkersByInvestment(Long investmentId) {
-        return workerRepository.findByInvestmentId(investmentId)
+    @Transactional(readOnly = true)
+    public List<WorkerDTO> getWorkersByInvestment(UUID userId, UUID investmentId) {
+        getOwnedInvestment(userId, investmentId); // validates ownership
+        return workerRepository.findByInvestment_InvestmentId(investmentId)
                 .stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 
-    public void deleteWorker(Long id) {
-        if (!workerRepository.existsById(id))
-            throw new ResourceNotFoundException("Worker not found");
-        workerRepository.deleteById(id);
+    @Transactional(readOnly = true)
+    public WorkerDTO getWorkerById(UUID userId, UUID workerId) {
+        Worker worker = getOwnedWorker(userId, workerId);
+        return mapToDTO(worker);
     }
 
-    public WorkerDTO updatePaymentStatus(Long workerId, boolean paymentDone) {
-        Worker worker = workerRepository.findById(workerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Worker not found"));
+    @Transactional
+    public void deleteWorker(UUID userId, UUID workerId) {
+        Worker worker = getOwnedWorker(userId, workerId);
+        Investment investment = worker.getInvestment();
+
+        workerRepository.delete(worker);
+        recalculateInvestmentAndCycle(investment);
+    }
+
+    @Transactional
+    public WorkerDTO updatePaymentStatus(UUID userId, UUID workerId, boolean paymentDone) {
+        Worker worker = getOwnedWorker(userId, workerId);
+
         worker.setPaymentDone(paymentDone);
         Worker saved = workerRepository.save(worker);
 
-        if (worker.getInvestment() != null)
-            updateInvestmentRemainingAmount(worker.getInvestment().getId());
-
+        recalculateInvestmentAndCycle(worker.getInvestment());
         return mapToDTO(saved);
     }
 
-    public List<WorkerDTO> updateWorkersPaymentStatus(Long investmentId, List<Long> workerIds, boolean paymentDone) {
-        List<Worker> workers = workerRepository.findAllById(workerIds);
-        workers.forEach(worker -> {
-            if (!worker.getInvestment().getId().equals(investmentId))
-                throw new RuntimeException("Worker " + worker.getId() + " does not belong to investment " + investmentId);
+    @Transactional
+    public List<WorkerDTO> updateWorkersPaymentStatus(UUID userId, UUID investmentId, List<UUID> workerIds, boolean paymentDone) {
+        Investment investment = getOwnedInvestment(userId, investmentId);
+
+        List<Worker> workers = workerIds.stream()
+                .map(id -> workerRepository.findByWorkerId(id)
+                        .orElseThrow(() -> new RuntimeException("Worker not found: " + id)))
+                .collect(Collectors.toList());
+
+        for (Worker worker : workers) {
+            if (!worker.getInvestment().getInvestmentId().equals(investmentId)) {
+                throw new IllegalArgumentException(
+                        "Worker " + worker.getWorkerId() + " does not belong to investment " + investmentId);
+            }
             worker.setPaymentDone(paymentDone);
-        });
+        }
 
         List<Worker> saved = workerRepository.saveAll(workers);
-        updateInvestmentRemainingAmount(investmentId);
+        recalculateInvestmentAndCycle(investment);
+
         return saved.stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 
-    private void updateInvestmentRemainingAmount(Long investmentId) {
-        Investment investment = investmentRepository.findById(investmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Investment not found"));
+    // ------------------ HELPERS ------------------ //
 
-        double remaining = workerRepository.findByInvestmentId(investmentId).stream()
-                .filter(w -> !w.getPaymentDone())
-                .mapToDouble(Worker::getWage)
+    private Farmer getOwnedFarmer(UUID userId) {
+        return farmerRepository.findByUser_UserId(userId)
+                .orElseThrow(() -> new RuntimeException("Farmer profile not found for user " + userId));
+    }
+
+    private Investment getOwnedInvestment(UUID userId, UUID investmentId) {
+        Farmer farmer = getOwnedFarmer(userId);
+        Investment investment = investmentRepository.findByInvestmentId(investmentId)
+                .orElseThrow(() -> new RuntimeException("Investment not found"));
+
+        if (!investment.getFarmer().getFarmerId().equals(farmer.getFarmerId())) {
+            throw new AccessDeniedException("You do not have permission to modify this investment");
+        }
+        return investment;
+    }
+
+    private Worker getOwnedWorker(UUID userId, UUID workerId) {
+        Farmer farmer = getOwnedFarmer(userId);
+        Worker worker = workerRepository.findByWorkerId(workerId)
+                .orElseThrow(() -> new RuntimeException("Worker not found"));
+
+        if (!worker.getInvestment().getFarmer().getFarmerId().equals(farmer.getFarmerId())) {
+            throw new AccessDeniedException("You do not have permission to modify this worker");
+        }
+        return worker;
+    }
+
+    private void validateWageWithinBudget(
+            Investment investment,
+            Double newWage,
+            UUID excludingWorkerId) {
+
+        Double existingAssigned = workerRepository
+                .findByInvestment_InvestmentId(investment.getInvestmentId())
+                .stream()
+                .filter(w -> excludingWorkerId == null
+                        || !w.getWorkerId().equals(excludingWorkerId))
+                .map(Worker::getWage)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .sum();
+
+        Double amount = investment.getAmount() != null
+                ? investment.getAmount().doubleValue()
+                : 0.0;
+
+        Double wage = newWage != null
+                ? newWage
+                : 0.0;
+
+        Double totalAssigned = existingAssigned + wage;
+
+        if (totalAssigned > amount) {
+            throw new IllegalArgumentException(
+                    String.format(
+                            "Wage (%.2f) would push total assigned wages to %.2f, exceeding investment amount (%.2f)",
+                            wage,
+                            totalAssigned,
+                            amount
+                    )
+            );
+        }
+    }
+
+    // remainingAmount = sum of UNPAID worker wages (matches the original computation style)
+    // remainingAmount = sum of UNPAID worker wages
+    private void recalculateInvestmentAndCycle(Investment investment) {
+
+        Double remaining = workerRepository
+                .findByInvestment_InvestmentId(investment.getInvestmentId())
+                .stream()
+                .filter(w -> !w.isPaymentDone())
+                .map(Worker::getWage)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
                 .sum();
 
         investment.setRemainingAmount(remaining);
         investmentRepository.save(investment);
 
-        if (investment.getCrop() != null) {
-            double cropRemaining = investment.getCrop().getInvestments().stream()
-                    .mapToDouble(inv -> inv.getRemainingAmount() != null ? inv.getRemainingAmount() : 0.0)
-                    .sum();
-            investment.getCrop().setRemainingInvestment(cropRemaining);
-            cropRepository.save(investment.getCrop());
+        if (investment.getCropCycle() != null) {
+            investmentService.recalculateCycleFinancials(
+                    investment.getCropCycle()
+            );
         }
     }
 
     private WorkerDTO mapToDTO(Worker w) {
         WorkerDTO dto = new WorkerDTO();
-        dto.setId(w.getId());
+        dto.setWorkerId(w.getWorkerId());
+        dto.setInvestmentId(w.getInvestment() != null ? w.getInvestment().getInvestmentId() : null);
         dto.setName(w.getName());
         dto.setRole(w.getRole());
         dto.setWage(w.getWage());
         dto.setPaymentDone(w.isPaymentDone());
-        dto.setInvestmentId(w.getInvestment() != null ? w.getInvestment().getId() : null);
         return dto;
     }
 }

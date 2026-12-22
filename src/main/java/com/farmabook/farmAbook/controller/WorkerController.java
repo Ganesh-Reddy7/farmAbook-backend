@@ -1,69 +1,84 @@
 package com.farmabook.farmAbook.controller;
 
-import com.farmabook.farmAbook.dto.WorkerDTO;
+import com.farmabook.farmAbook.dto.ApiResponse;
 import com.farmabook.farmAbook.dto.PaymentUpdateRequest;
+import com.farmabook.farmAbook.dto.WorkerDTO;
 import com.farmabook.farmAbook.service.WorkerService;
+import com.farmabook.farmAbook.util.ApiResponseUtil;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/workers")
 public class WorkerController {
 
-    private final WorkerService workerService;
+    @Autowired
+    private WorkerService workerService;
 
-    public WorkerController(WorkerService workerService) {
-        this.workerService = workerService;
-    }
-
-    @PostMapping
-    public ResponseEntity<WorkerDTO> createWorker(@Valid @RequestBody WorkerDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(workerService.createWorker(dto));
+    @PostMapping("/investment/{investmentId}")
+    public ResponseEntity<ApiResponse<WorkerDTO>> createWorker(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId,
+            @Valid @RequestBody WorkerDTO dto) {
+        WorkerDTO created = workerService.createWorker(userId, investmentId, dto);
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Worker added successfully", created);
     }
 
     @PostMapping("/investment/{investmentId}/bulk")
-    public ResponseEntity<List<WorkerDTO>> addWorkersBulk(@PathVariable Long investmentId,
-                                                          @Valid @RequestBody List<WorkerDTO> workers) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(workerService.addWorkersToInvestment(investmentId, workers));
-    }
-
-    @GetMapping
-    public ResponseEntity<List<WorkerDTO>> getAllWorkers() {
-        return ResponseEntity.ok(workerService.getAllWorkers());
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<WorkerDTO> getWorkerById(@PathVariable Long id) {
-        return ResponseEntity.ok(workerService.getWorkerById(id));
+    public ResponseEntity<ApiResponse<List<WorkerDTO>>> addWorkersBulk(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId,
+            @Valid @RequestBody List<WorkerDTO> workers) {
+        List<WorkerDTO> created = workerService.addWorkersToInvestment(userId, investmentId, workers);
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Workers added successfully", created);
     }
 
     @GetMapping("/investment/{investmentId}")
-    public ResponseEntity<List<WorkerDTO>> getWorkersByInvestment(@PathVariable Long investmentId) {
-        return ResponseEntity.ok(workerService.getWorkersByInvestment(investmentId));
+    public ResponseEntity<ApiResponse<List<WorkerDTO>>> getWorkersByInvestment(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Workers fetched successfully",
+                workerService.getWorkersByInvestment(userId, investmentId));
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteWorker(@PathVariable Long id) {
-        workerService.deleteWorker(id);
-        return ResponseEntity.noContent().build();
+    @GetMapping("/{workerId}")
+    public ResponseEntity<ApiResponse<WorkerDTO>> getWorkerById(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID workerId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Worker fetched successfully",
+                workerService.getWorkerById(userId, workerId));
     }
 
-    @PatchMapping("/{id}/payment")
-    public ResponseEntity<WorkerDTO> updatePaymentStatus(@PathVariable Long id,
-                                                         @RequestParam boolean paymentDone) {
-        return ResponseEntity.ok(workerService.updatePaymentStatus(id, paymentDone));
+    @DeleteMapping("/{workerId}")
+    public ResponseEntity<ApiResponse<Void>> deleteWorker(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID workerId) {
+        workerService.deleteWorker(userId, workerId);
+        return ApiResponseUtil.success(HttpStatus.OK, "Worker deleted successfully", null);
+    }
+
+    @PatchMapping("/{workerId}/payment")
+    public ResponseEntity<ApiResponse<WorkerDTO>> updatePaymentStatus(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID workerId,
+            @RequestParam boolean paymentDone) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Payment status updated",
+                workerService.updatePaymentStatus(userId, workerId, paymentDone));
     }
 
     @PatchMapping("/investment/{investmentId}/payments")
-    public ResponseEntity<List<WorkerDTO>> batchUpdatePayments(@PathVariable Long investmentId,
-                                                               @RequestBody PaymentUpdateRequest request) {
-        return ResponseEntity.ok(
-                workerService.updateWorkersPaymentStatus(investmentId, request.getWorkerIds(), request.isPaymentDone())
-        );
+    public ResponseEntity<ApiResponse<List<WorkerDTO>>> batchUpdatePayments(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID investmentId,
+            @RequestBody PaymentUpdateRequest request) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Payment statuses updated",
+                workerService.updateWorkersPaymentStatus(userId, investmentId, request.getWorkerIds(), request.isPaymentDone()));
     }
 }

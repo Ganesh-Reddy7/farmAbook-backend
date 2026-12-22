@@ -3,6 +3,7 @@ package com.farmabook.farmAbook.controller;
 import com.farmabook.farmAbook.dto.ApiResponse;
 import com.farmabook.farmAbook.dto.ParcelCreateRequestDTO;
 import com.farmabook.farmAbook.dto.ParcelResponseDTO;
+import com.farmabook.farmAbook.dto.ParcelStatusResponseDTO;
 import com.farmabook.farmAbook.service.ParcelService;
 import com.farmabook.farmAbook.util.ApiResponseUtil;
 import jakarta.validation.Valid;
@@ -35,5 +36,22 @@ public class ParcelController {
 
         List<ParcelResponseDTO> parcels = parcelService.getMyParcels(userId);
         return ApiResponseUtil.success(HttpStatus.OK, "Parcels fetched successfully", parcels);
+    }
+
+    @DeleteMapping("/parcels/{parcelId}")
+    public ResponseEntity<ApiResponse<Void>> deleteParcel(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID parcelId) {
+
+        parcelService.deleteParcel(userId, parcelId);
+        return ApiResponseUtil.success(HttpStatus.OK, "Parcel deleted successfully", null);
+    }
+
+    @GetMapping("/parcels/status")
+    public ResponseEntity<ApiResponse<ParcelStatusResponseDTO>> getParcelStatus(
+            @AuthenticationPrincipal UUID userId) {
+
+        ParcelStatusResponseDTO status = parcelService.getParcelStatus(userId);
+        return ApiResponseUtil.success(HttpStatus.OK, "Parcel status fetched successfully", status);
     }
 }

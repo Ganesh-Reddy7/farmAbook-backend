@@ -32,7 +32,7 @@ public class UserController {
 
     // Register User
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<SignupResponseDTO>> registerUser(@RequestBody SignupRequestDTO userDTO) {
+    public ResponseEntity<ApiResponse<SignupResponseDTO>> registerUser(@RequestBody @Valid SignupRequestDTO userDTO) {
         SignupResponseDTO savedUser = userService.createUser(userDTO);
 
         return ApiResponseUtil.success(

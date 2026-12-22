@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.tractor.service;
 
 import com.farmabook.farmAbook.tractor.entity.Tractor;
+import com.farmabook.farmAbook.service.FarmerAccessService;
 import com.farmabook.farmAbook.entity.Farmer;
 import com.farmabook.farmAbook.tractor.entity.TractorExpense;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
@@ -14,10 +15,9 @@ import com.farmabook.farmAbook.tractor.dto.TractorResponseDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorSummaryDTO;
 import com.farmabook.farmAbook.tractor.dto.*;
 import org.springframework.stereotype.Service;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Map;
@@ -34,22 +34,20 @@ public class TractorService {
     private final TractorExpenseRepository expenseRepo;
     private final TractorActivityRepository activityRepo;
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final FarmerAccessService farmerAccessService;
 
     public TractorService(TractorRepository tractorRepository , TractorExpenseRepository expenseRepo,
-                          TractorActivityRepository activityRepo) {
+                          TractorActivityRepository activityRepo,
+                          FarmerAccessService farmerAccessService) {
         this.tractorRepository = tractorRepository;
         this.expenseRepo = expenseRepo;
         this.activityRepo = activityRepo;
+        this.farmerAccessService = farmerAccessService;
     }
 
     // Save tractor and return as response DTO
-    public TractorResponseDTO saveTractor(TractorDTO dto) {
-        Farmer farmer = entityManager.find(Farmer.class, dto.getFarmerId());
-        if (farmer == null) {
-            throw new RuntimeException("Farmer not found with id " + dto.getFarmerId());
-        }
+    public TractorResponseDTO saveTractor(UUID userId, TractorDTO dto) {
+        Farmer farmer = farmerAccessService.requireOwnFarmer(userId, dto.getFarmerId());
 
         Tractor tractor = new Tractor();
         tractor.setSerialNumber(dto.getSerialNumber());
@@ -67,7 +65,8 @@ public class TractorService {
         return toDTO(saved);
     }
 
-    public List<TractorSummaryDTO> getTractorSummariesByFarmer(Long farmerId) {
+    public List<TractorSummaryDTO> getTractorSummariesByFarmer(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         List<Tractor> tractors = tractorRepository.findByFarmerId(farmerId);
         List<TractorSummaryDTO> summaries = new ArrayList<>();
 
@@ -118,20 +117,27 @@ public class TractorService {
     }
 
     // Get all tractors by farmer and convert to response DTOs
-    public List<TractorResponseDTO> getAllTractorsByFarmer(Long farmerId) {
+    public List<TractorResponseDTO> getAllTractorsByFarmer(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         List<Tractor> tractors = tractorRepository.findByFarmerId(farmerId);
         return tractors.stream().map(this::toDTO).collect(Collectors.toList());
     }
 
-    public Optional<TractorResponseDTO> getTractorById(Long id) {
-        return tractorRepository.findById(id).map(this::toDTO);
+    public Optional<TractorResponseDTO> getTractorById(UUID userId, Long id) {
+        Optional<Tractor> tractor = tractorRepository.findById(id);
+        tractor.ifPresent(t -> farmerAccessService.requireOwnFarmer(userId, t.getFarmer().getId()));
+        return tractor.map(this::toDTO);
     }
 
-    public void deleteTractor(Long id) {
-        tractorRepository.deleteById(id);
+    public void deleteTractor(UUID userId, Long id) {
+        tractorRepository.findById(id).ifPresent(tractor -> {
+            farmerAccessService.requireOwnFarmer(userId, tractor.getFarmer().getId());
+            tractorRepository.deleteById(id);
+        });
     }
 
-    public YearlyStatsResponse getYearlyStats(Long farmerId, int startYear, int endYear) {
+    public YearlyStatsResponse getYearlyStats(UUID userId, Long farmerId, int startYear, int endYear) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         List<YearlyStatsDTO> yearlyData = new ArrayList<>();
 
         for (int year = startYear; year <= endYear; year++) {
@@ -167,7 +173,8 @@ public class TractorService {
         return response;
     }
 
-    public MonthlyStatsResponse getMonthlyStats(Long farmerId, Integer year, Long tractorId) {
+    public MonthlyStatsResponse getMonthlyStats(UUID userId, Long farmerId, Integer year, Long tractorId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         List<TractorActivity> activities = activityRepo.findMonthlyReturnsFlexible(farmerId, year, tractorId);
 
         List<TractorExpense> expenses = expenseRepo.findMonthlyExpensesFlexible(farmerId, year, tractorId);

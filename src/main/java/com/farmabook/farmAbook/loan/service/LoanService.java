@@ -8,7 +8,7 @@ import com.farmabook.farmAbook.loan.entity.LoanTransaction;
 import com.farmabook.farmAbook.loan.exception.LoanNotFoundException;
 import com.farmabook.farmAbook.loan.repository.LoanPaymentRepository;
 import com.farmabook.farmAbook.loan.repository.LoanRepository;
-import com.farmabook.farmAbook.repository.FarmerRepository;
+import com.farmabook.farmAbook.service.FarmerAccessService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,16 +33,25 @@ public class LoanService {
     private LoanPaymentRepository loanPaymentRepository;
 
     @Autowired
-    private FarmerRepository farmerRepository;
+    private FarmerAccessService farmerAccessService;
 
     private static final String UPLOAD_DIR = "uploads/bonds/";
 
+    // Loads a loan and checks that it belongs to the logged-in user's farmer
+    private LoanTransaction getOwnedLoan(UUID userId, Long loanId) {
+        LoanTransaction loan = loanRepository.findById(loanId)
+                .orElseThrow(() -> new LoanNotFoundException("Loan not found"));
+        farmerAccessService.requireOwnFarmer(userId, loan.getFarmer().getId());
+        return loan;
+    }
+
     public LoanTransactionDTO createLoan(
+            UUID userId,
             LoanTransactionDTO dto,
             MultipartFile bondImage
     ) throws IOException {
 
-        Farmer farmer = farmerRepository.findById(dto.getFarmerId()).orElseThrow(() -> new LoanNotFoundException("Farmer not found"));
+        Farmer farmer = farmerAccessService.requireOwnFarmer(userId, dto.getFarmerId());
 
         LoanTransaction loan = new LoanTransaction();
         loan.setFarmer(farmer);
@@ -157,10 +166,9 @@ public class LoanService {
     }
 
 
-    public LoanTransactionDTO makePayment(LoanPaymentDTO paymentDTO) {
+    public LoanTransactionDTO makePayment(UUID userId, LoanPaymentDTO paymentDTO) {
 
-        LoanTransaction loan = loanRepository.findById(paymentDTO.getId())
-                .orElseThrow(() -> new LoanNotFoundException("Loan not found"));
+        LoanTransaction loan = getOwnedLoan(userId, paymentDTO.getId());
 
         if (loan.getClosed())
             throw new IllegalStateException("Loan already closed");
@@ -209,11 +217,12 @@ public class LoanService {
     }
 
 
-    public double calculateCurrentInterest(Long loanId) {
+    public double calculateCurrentInterest(UUID userId, Long loanId) {
+        return calculateCurrentInterest(getOwnedLoan(userId, loanId));
+    }
 
-        LoanTransaction loan = loanRepository.findById(loanId)
-                .orElseThrow(() -> new LoanNotFoundException("Loan not found"));
-
+    // For callers that already hold an ownership-checked loan
+    double calculateCurrentInterest(LoanTransaction loan) {
         return calculateInterest(
                 loan.getUpdatedPrincipal(),
                 loan.getInterestRate(), // monthly %
@@ -223,7 +232,8 @@ public class LoanService {
     }
 
 
-    public List<LoanTransactionDTO> getLoansByFarmer(Long farmerId) {
+    public List<LoanTransactionDTO> getLoansByFarmer(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         return loanRepository.findByFarmerId(farmerId)
                 .stream()
                 .map(loan -> {
@@ -242,9 +252,11 @@ public class LoanService {
     }
 
     public List<LoanTransactionDTO> getLoansByFarmerAndType(
+            UUID userId,
             Long farmerId,
             Boolean isGiven
     ) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         return loanRepository.findByFarmerIdAndIsGiven(farmerId, isGiven)
                 .stream()
                 .map(loan -> {
@@ -262,10 +274,9 @@ public class LoanService {
                 .collect(Collectors.toList());
     }
 
-    public LoanTransactionDTO closeLoan(Long loanId) {
+    public LoanTransactionDTO closeLoan(UUID userId, Long loanId) {
 
-        LoanTransaction loan = loanRepository.findById(loanId)
-                .orElseThrow(() -> new LoanNotFoundException("Loan not found"));
+        LoanTransaction loan = getOwnedLoan(userId, loanId);
 
         if (loan.getClosed())
             throw new IllegalStateException("Loan already closed");
@@ -317,10 +328,14 @@ public class LoanService {
     }
 
 
-    public List<LoanPaymentDTO> getPaymentsByLoanId(Long loanId) {
+    public List<LoanPayment> getPaymentEntitiesByLoanId(UUID userId, Long loanId) {
+        getOwnedLoan(userId, loanId);
+        return loanPaymentRepository.findByLoanId(loanId);
+    }
 
-        loanRepository.findById(loanId)
-                .orElseThrow(() -> new LoanNotFoundException("Loan not found"));
+    public List<LoanPaymentDTO> getPaymentsByLoanId(UUID userId, Long loanId) {
+
+        getOwnedLoan(userId, loanId);
 
         return loanPaymentRepository.findByLoanId(loanId)
                 .stream()

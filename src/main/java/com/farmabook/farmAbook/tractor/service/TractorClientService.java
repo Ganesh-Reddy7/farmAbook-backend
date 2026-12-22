@@ -2,7 +2,7 @@ package com.farmabook.farmAbook.tractor.service;
 
 import com.farmabook.farmAbook.entity.Farmer;
 import com.farmabook.farmAbook.entity.User;
-import com.farmabook.farmAbook.repository.FarmerRepository;
+import com.farmabook.farmAbook.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.TractorClientDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
@@ -16,22 +16,23 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class TractorClientService {
 
     private final TractorClientRepository clientRepository;
-    private final FarmerRepository farmerRepository;
+    private final FarmerAccessService farmerAccessService;
     private final TractorActivityRepository activityRepository;
 
     public TractorClientService(
             TractorClientRepository clientRepository,
-            FarmerRepository farmerRepository,
+            FarmerAccessService farmerAccessService,
             TractorActivityRepository activityRepository
     ) {
         this.clientRepository = clientRepository;
-        this.farmerRepository = farmerRepository;
+        this.farmerAccessService = farmerAccessService;
         this.activityRepository = activityRepository;
     }
 
@@ -60,12 +61,9 @@ public class TractorClientService {
         }
     }
 
-    public TractorClientDTO addClient(TractorClientDTO dto) {
+    public TractorClientDTO addClient(UUID userId, TractorClientDTO dto) {
 
-        Farmer farmer = farmerRepository.findById(dto.getFarmerId())
-                .orElseThrow(() ->
-                        new EntityNotFoundException("Farmer not found with id " + dto.getFarmerId())
-                );
+        Farmer farmer = farmerAccessService.requireOwnFarmer(userId, dto.getFarmerId());
         TractorClient client = new TractorClient();
         client.setFarmer(farmer);
         client.setName(dto.getName());
@@ -77,7 +75,8 @@ public class TractorClientService {
         return toDTO(saved);
     }
 
-    public List<TractorClientDTO> getClientsByFarmer(Long farmerId) {
+    public List<TractorClientDTO> getClientsByFarmer(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
 
         List<TractorClient> clients = clientRepository.findByFarmerId(farmerId);
 
@@ -116,9 +115,10 @@ public class TractorClientService {
     }
 
 
-    public void deleteClient(Long id) {
+    public void deleteClient(UUID userId, Long id) {
 
         TractorClient client = clientRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Client not found"));
+        farmerAccessService.requireOwnFarmer(userId, client.getFarmer().getId());
         if (client.getClientType() != ClientType.NORMAL) {
             throw new IllegalStateException("System clients cannot be deleted");
         }

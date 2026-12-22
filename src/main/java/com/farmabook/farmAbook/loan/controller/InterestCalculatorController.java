@@ -8,9 +8,11 @@ import com.farmabook.farmAbook.loan.service.InterestCalculatorService;
 import com.farmabook.farmAbook.util.ApiResponseUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/interest")
@@ -22,9 +24,10 @@ public class InterestCalculatorController {
     // -------- SIMPLE INTEREST --------
     @PostMapping("/simple")
     public ResponseEntity<ApiResponse<InterestCalculatorResponse>> calculateSimple(
+            @AuthenticationPrincipal UUID userId,
             @RequestBody InterestCalculatorRequest request
     ) {
-        InterestCalculatorResponse response = service.calculateSimpleInterest(request);
+        InterestCalculatorResponse response = service.calculateSimpleInterest(userId, request);
         return ApiResponseUtil.success(
                 "Simple interest calculated successfully",
                 response
@@ -33,10 +36,11 @@ public class InterestCalculatorController {
 
     @PostMapping("/compound")
     public ResponseEntity<ApiResponse<InterestCalculatorResponse>> calculateCompound(
+            @AuthenticationPrincipal UUID userId,
             @RequestBody InterestCalculatorRequest request
     ) {
 
-        InterestCalculatorResponse response = service.calculateCompoundInterest(request);
+        InterestCalculatorResponse response = service.calculateCompoundInterest(userId, request);
         return ApiResponseUtil.success(
                 "Compound interest calculated successfully",
                 response
@@ -44,10 +48,11 @@ public class InterestCalculatorController {
     }
     @GetMapping("/farmer/{farmerId}/type/{type}")
     public ResponseEntity<ApiResponse<List<InterestCalculationHistoryDTO>>> getHistoryByFarmerAndType(
+            @AuthenticationPrincipal UUID userId,
             @PathVariable Long farmerId,
             @PathVariable String type
     ) {
-        List<InterestCalculationHistoryDTO> history = service.getHistoryByFarmerAndType(farmerId, type);
+        List<InterestCalculationHistoryDTO> history = service.getHistoryByFarmerAndType(userId, farmerId, type);
 
         return ApiResponseUtil.success(
                 "Interest calculation history fetched successfully",
@@ -55,8 +60,8 @@ public class InterestCalculatorController {
         );
     }
     @GetMapping("/histroy/{farmerId}")
-    public ResponseEntity<ApiResponse<List<InterestCalculationHistoryDTO>>> getHistoryByFarmer(@PathVariable Long farmerId) {
-        List<InterestCalculationHistoryDTO> history = service.getHistoryByFarmerId(farmerId);
+    public ResponseEntity<ApiResponse<List<InterestCalculationHistoryDTO>>> getHistoryByFarmer(@AuthenticationPrincipal UUID userId, @PathVariable Long farmerId) {
+        List<InterestCalculationHistoryDTO> history = service.getHistoryByFarmerId(userId, farmerId);
 
         return ApiResponseUtil.success(
                 "Interest calculation history fetched successfully",
@@ -65,9 +70,10 @@ public class InterestCalculatorController {
     }
     @DeleteMapping("/deleteHistory/{historyId}")
     public ResponseEntity<ApiResponse<Void>> deleteHistory(
+            @AuthenticationPrincipal UUID userId,
             @PathVariable Long historyId
     ) {
-        service.deleteHistoryById(historyId);
+        service.deleteHistoryById(userId, historyId);
         return ApiResponseUtil.success(
                 "Interest calculation history deleted successfully",
                 null
@@ -75,10 +81,11 @@ public class InterestCalculatorController {
     }
     @DeleteMapping("/deleteHistory/farmer/{farmerId}/type/{type}")
     public ResponseEntity<ApiResponse<Void>> deleteHistoryByFarmerAndType(
+            @AuthenticationPrincipal UUID userId,
             @PathVariable Long farmerId,
             @PathVariable String type
     ) {
-        service.deleteHistoryByFarmerAndType(farmerId, type);
+        service.deleteHistoryByFarmerAndType(userId, farmerId, type);
         return ApiResponseUtil.success(
                 "Interest calculation history deleted successfully",
                 null
@@ -87,9 +94,10 @@ public class InterestCalculatorController {
 
     @DeleteMapping("/deleteHistory/farmer/{farmerId}")
     public ResponseEntity<ApiResponse<Void>> deleteByFarmerId(
+            @AuthenticationPrincipal UUID userId,
             @PathVariable Long farmerId
     ) {
-        service.deleteByFarmerId(farmerId);
+        service.deleteByFarmerId(userId, farmerId);
         return ApiResponseUtil.success(
                 "Interest calculation history deleted successfully",
                 null

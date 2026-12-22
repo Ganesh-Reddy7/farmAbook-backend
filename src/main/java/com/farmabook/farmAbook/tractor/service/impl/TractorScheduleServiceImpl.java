@@ -1,7 +1,10 @@
 package com.farmabook.farmAbook.tractor.service.impl;
+import com.farmabook.farmAbook.service.FarmerAccessService;
+import com.farmabook.farmAbook.tractor.entity.Tractor;
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
+import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.service.DieselRateService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
@@ -11,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.farmabook.farmAbook.tractor.entity.TractorSchedule;
@@ -25,11 +29,19 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
     private final TractorScheduleRepository repository;
     private  final TractorClientRepository clientRepository;
+    private final TractorRepository tractorRepository;
     private final DieselRateService dieselRateService;
+    private final FarmerAccessService farmerAccessService;
     private static final BigDecimal FUEL_PER_ACRE = BigDecimal.valueOf(3);
 
     @Override
-    public void createSchedule(CreateScheduleRequest request) {
+    public void createSchedule(UUID userId, CreateScheduleRequest request) {
+        farmerAccessService.requireOwnFarmer(userId, request.getFarmerId());
+        if (request.getTractorId() != null) {
+            Tractor tractor = tractorRepository.findById(request.getTractorId())
+                    .orElseThrow(() -> new EntityNotFoundException("Tractor not found"));
+            farmerAccessService.requireOwnFarmer(userId, tractor.getFarmer().getId());
+        }
 
         BigDecimal acres = BigDecimal.valueOf(
                 request.getAreaUnit().toAcres(request.getArea().doubleValue())
@@ -42,6 +54,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
         TractorClient client = clientRepository.findById(request.getClientId())
                 .orElseThrow(() -> new EntityNotFoundException("Client not found"));
+        farmerAccessService.requireOwnFarmer(userId, client.getFarmer().getId());
 
         if (client.getClientType() == ClientType.OTHERS) {
             if (request.getClientDisplayName() == null ||
@@ -84,7 +97,8 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
 
     @Override
-    public List<TractorScheduleResponse> getSchedulesByFarmer(Long farmerId) {
+    public List<TractorScheduleResponse> getSchedulesByFarmer(UUID userId, Long farmerId) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         return repository.findByFarmerIdOrderByScheduleDateTimeAsc(farmerId)
                 .stream()
                 .map(this::mapToResponse)
@@ -92,7 +106,8 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
     }
 
     @Override
-    public List<TractorScheduleResponse> getSchedulesByFarmer(Long farmerId, TractorScheduleStatus status) {
+    public List<TractorScheduleResponse> getSchedulesByFarmer(UUID userId, Long farmerId, TractorScheduleStatus status) {
+        farmerAccessService.requireOwnFarmer(userId, farmerId);
         List<TractorSchedule> schedules;
         if (status != null) {
             schedules = repository.findByFarmerIdAndStatusOrderByScheduleDateTimeAsc(farmerId, status);
@@ -105,9 +120,10 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
     }
 
     @Transactional
-    public TractorScheduleResponse updateScheduleStatus(Long scheduleId, TractorScheduleStatus status) {
+    public TractorScheduleResponse updateScheduleStatus(UUID userId, Long scheduleId, TractorScheduleStatus status) {
 
         TractorSchedule schedule = repository.findById(scheduleId).orElseThrow(() -> new EntityNotFoundException("Schedule not found"));
+        farmerAccessService.requireOwnFarmer(userId, schedule.getFarmerId());
 
         validateStatusTransition(schedule.getStatus(), status);
 
