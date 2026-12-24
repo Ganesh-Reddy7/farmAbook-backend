@@ -5,9 +5,7 @@ import com.farmabook.farmAbook.loan.dto.LoanPaymentDTO;
 import com.farmabook.farmAbook.loan.dto.LoanTransactionDTO;
 import com.farmabook.farmAbook.loan.dto.SummaryDTO;
 import com.farmabook.farmAbook.loan.entity.LoanPayment;
-import com.farmabook.farmAbook.loan.entity.LoanTransaction;
 import com.farmabook.farmAbook.loan.repository.LoanPaymentRepository;
-import com.farmabook.farmAbook.loan.repository.LoanRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -19,9 +17,6 @@ import java.util.stream.Stream;
 
 @Service
 public class SummaryService {
-
-    @Autowired
-    private LoanRepository loanRepository;
 
     @Autowired
     private LoanPaymentRepository loanPaymentRepository;
@@ -38,33 +33,33 @@ public class SummaryService {
         SummaryDTO summary = new SummaryDTO();
 
         // Loans given and loans taken
-        List<LoanTransaction> loansGiven = loanRepository.findByFarmerIdAndIsGiven(farmerId, true);
-        List<LoanTransaction> loansTaken = loanRepository.findByFarmerIdAndIsGiven(farmerId, false);
+        List<LoanTransactionDTO> loansGiven = loanService.getLoansByFarmerAndType(userId, farmerId, true);
+        List<LoanTransactionDTO> loansTaken = loanService.getLoansByFarmerAndType(userId, farmerId, false);
 
         // Totals
-        summary.setTotalLoansGiven(loansGiven.stream().mapToDouble(LoanTransaction::getPrincipal).sum());
-        summary.setTotalLoansTaken(loansTaken.stream().mapToDouble(LoanTransaction::getPrincipal).sum());
+        summary.setTotalLoansGiven(loansGiven.stream().mapToDouble(LoanTransactionDTO::getPrincipal).sum());
+        summary.setTotalLoansTaken(loansTaken.stream().mapToDouble(LoanTransactionDTO::getPrincipal).sum());
 
         summary.setTotalAmountPaid(
                 Stream.concat(loansGiven.stream(), loansTaken.stream())
-                        .mapToDouble(LoanTransaction::getAmountPaid)
+                        .mapToDouble(LoanTransactionDTO::getAmountPaid)
                         .sum()
         );
 
         summary.setTotalRemainingPrincipal(
                 Stream.concat(loansGiven.stream(), loansTaken.stream())
-                        .mapToDouble(LoanTransaction::getRemainingPrincipal)
+                        .mapToDouble(LoanTransactionDTO::getRemainingPrincipal)
                         .sum()
         );
 
         // ✅ Interest to be received (loans given)
         double interestToReceive = loansGiven.stream()
-                .mapToDouble(loanService::calculateCurrentInterest)
+                .mapToDouble(LoanTransactionDTO::getCurrentInterest)
                 .sum();
 
         // ✅ Interest to be paid (loans taken)
         double interestToPay = loansTaken.stream()
-                .mapToDouble(loanService::calculateCurrentInterest)
+                .mapToDouble(LoanTransactionDTO::getCurrentInterest)
                 .sum();
 
         summary.setInterestToReceive(interestToReceive);
@@ -75,8 +70,7 @@ public class SummaryService {
 
         // Near maturity loans
         List<LoanTransactionDTO> nearMaturity = loansGiven.stream()
-                .filter(LoanTransaction::getNearMaturity)
-                .map(loanService::mapToDTO)
+                .filter(LoanTransactionDTO::getNearMaturity)
                 .collect(Collectors.toList());
         summary.setNearMaturityLoans(nearMaturity);
 

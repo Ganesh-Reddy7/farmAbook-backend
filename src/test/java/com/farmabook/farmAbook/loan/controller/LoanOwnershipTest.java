@@ -12,6 +12,7 @@ import com.farmabook.farmAbook.loan.repository.InterestCalculationHistoryReposit
 import com.farmabook.farmAbook.loan.repository.LoanPaymentRepository;
 import com.farmabook.farmAbook.loan.repository.LoanRepository;
 import com.farmabook.farmAbook.loan.service.InterestCalculatorService;
+import com.farmabook.farmAbook.loan.service.LoanCalculator;
 import com.farmabook.farmAbook.loan.service.LoanService;
 import com.farmabook.farmAbook.loan.service.SummaryService;
 
@@ -45,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Farmer 1 owns loan 10 and history 20. Farmer 2 must not reach any of it. */
 @WebMvcTest({LoanController.class, SummaryController.class, InterestCalculatorController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, FarmerAccessService.class,
-        LoanService.class, SummaryService.class, InterestCalculatorService.class})
+        LoanService.class, LoanCalculator.class, SummaryService.class, InterestCalculatorService.class})
 class LoanOwnershipTest {
 
     private static final UUID OWNER = UUID.randomUUID();
@@ -107,7 +108,7 @@ class LoanOwnershipTest {
     void ownerIsAllowedAndOtherFarmerIsForbidden(String method, String url, String body) throws Exception {
         call(OTHER, method, url, body).andExpect(status().isForbidden());
         verify(loanRepository, never()).save(any());
-        verify(loanPaymentRepository, never()).save(any());
+        verify(loanPaymentRepository, never()).saveAll(any());
         verify(historyRepository, never()).save(any());
         verify(historyRepository, never()).deleteById(anyLong());
         verify(historyRepository, never()).deleteByFarmerId(anyLong());

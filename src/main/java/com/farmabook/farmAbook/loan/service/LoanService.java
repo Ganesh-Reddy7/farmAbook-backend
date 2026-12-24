@@ -12,6 +12,7 @@ import com.farmabook.farmAbook.loan.repository.LoanRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -20,7 +21,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -35,6 +38,9 @@ public class LoanService {
 
     @Autowired
     private FarmerAccessService farmerAccessService;
+
+    @Autowired
+    private LoanCalculator loanCalculator;
 
     private static final String UPLOAD_DIR = "uploads/bonds/";
 
@@ -61,7 +67,7 @@ public class LoanService {
         loan.setRemainingPrincipal(dto.getPrincipal());
         loan.setAmountPaid(0.0);
 
-        loan.setInterestRate(dto.getInterestRate()); // ANNUAL %
+        loan.setInterestRate(dto.getInterestRate()); // % per month
         loan.setStartDate(dto.getStartDate() != null ? dto.getStartDate() : LocalDate.now());
         loan.setLastCompoundedDate(loan.getStartDate());
 
@@ -85,171 +91,63 @@ public class LoanService {
             loan.setBondImagePath(path.toString());
         }
 
-        return mapToDTO(loanRepository.save(loan));
+        return mapToDTO(loanRepository.save(loan), List.of());
     }
-    private InterestCalculatorService.InterestDuration calculateDuration(LocalDate start, LocalDate end) {
-        if (end.isBefore(start)) {
-            return new InterestCalculatorService.InterestDuration(0, 0);
-        }
-
-        int months = 0;
-        LocalDate temp = start;
-
-        while (!temp.plusMonths(1).isAfter(end)) {
-            temp = temp.plusMonths(1);
-            months++;
-        }
-        int days = (int) ChronoUnit.DAYS.between(temp, end);
-
-        return new InterestCalculatorService.InterestDuration(months, days);
-    }
-
-    private double calculateInterest(
-            double principal,
-            double monthlyRatePercent,
-            LocalDate from,
-            LocalDate to
-    ) {
-        if (to.isBefore(from)) return 0.0;
-
-        // Calendar-based duration
-        InterestCalculatorService.InterestDuration d = calculateDuration(from, to);
-
-        double monthlyRate = monthlyRatePercent / 100.0;
-        double monthlyInterest = principal * monthlyRate;
-        double dailyInterest = monthlyInterest / 30;
-
-        return (monthlyInterest * d.months) +
-                (dailyInterest * d.days);
-    }
-
-
-    private void applyCompounding(LoanTransaction loan) {
-
-        if (loan.getMaturityPeriodYears() == null ||
-                loan.getMaturityPeriodYears() <= 0 ||
-                loan.getNextMaturityDate() == null) {
-            return;
-        }
-
-        LocalDate today = LocalDate.now();
-
-        if (today.isBefore(loan.getNextMaturityDate())) {
-            return;
-        }
-
-        // Calculate interest ONLY till maturity date
-        double interestTillMaturity = calculateInterest(
-                loan.getUpdatedPrincipal(),
-                loan.getInterestRate(), // monthly %
-                loan.getLastCompoundedDate(),
-                loan.getNextMaturityDate()
-        );
-
-        double newPrincipal = loan.getUpdatedPrincipal() + interestTillMaturity;
-
-        loan.setUpdatedPrincipal(newPrincipal);
-        loan.setRemainingPrincipal(
-                Math.max(newPrincipal - loan.getAmountPaid(), 0.0)
-        );
-
-        // Move compounding window forward
-        loan.setLastCompoundedDate(loan.getNextMaturityDate());
-        loan.setNextMaturityDate(
-                loan.getNextMaturityDate().plusYears(loan.getMaturityPeriodYears())
-        );
-
-        loan.setNearMaturity(
-                ChronoUnit.DAYS.between(today, loan.getNextMaturityDate()) <= 30
-        );
-
-        loanRepository.save(loan);
-    }
-
-
+    @Transactional
     public LoanTransactionDTO makePayment(UUID userId, LoanPaymentDTO paymentDTO) {
 
         LoanTransaction loan = getOwnedLoan(userId, paymentDTO.getId());
 
-        if (loan.getClosed())
+        if (isClosed(loan))
             throw new IllegalStateException("Loan already closed");
 
+        if (paymentDTO.getAmount() == null || paymentDTO.getAmount() <= 0)
+            throw new IllegalArgumentException("Payment amount must be > 0");
+
         LocalDate today = LocalDate.now();
-
-        // Apply compounding if maturity crossed
-        applyCompounding(loan);
-
-        // Calculate interest till today
-        double interestDue = calculateInterest(
-                loan.getUpdatedPrincipal(),
-                loan.getInterestRate(), // monthly %
-                loan.getLastCompoundedDate(),
-                today
-        );
-
-        double paymentAmount = paymentDTO.getAmount();
-        double interestPaid = Math.min(paymentAmount, interestDue);
-        double principalPaid = Math.max(paymentAmount - interestPaid, 0.0);
-
-        loan.setAmountPaid(loan.getAmountPaid() + paymentAmount);
-        loan.setRemainingPrincipal(
-                Math.max(loan.getRemainingPrincipal() - principalPaid, 0.0)
-        );
-
-        // Move interest window ONLY if interest was paid
-        if (interestPaid > 0) {
-            loan.setLastCompoundedDate(today);
-        }
+        LocalDate paidOn = paymentDTO.getPaymentDate() != null ? paymentDTO.getPaymentDate() : today;
+        // The user's date can be a day ahead of the server's
+        if (paidOn.isAfter(today.plusDays(1)))
+            throw new IllegalArgumentException("Payment date cannot be in the future");
+        if (loan.getStartDate() != null && paidOn.isBefore(loan.getStartDate()))
+            throw new IllegalArgumentException("Payment date cannot be before the loan started");
 
         LoanPayment payment = new LoanPayment();
         payment.setLoan(loan);
-        payment.setAmount(paymentAmount);
-        payment.setInterestPaid(interestPaid);
-        payment.setPrincipalPaid(principalPaid);
-        payment.setPaymentDate(today);
-        loanPaymentRepository.save(payment);
+        payment.setAmount(paymentDTO.getAmount());
+        payment.setPaymentDate(paidOn);
 
-        if (loan.getRemainingPrincipal() == 0.0) {
+        List<LoanPayment> payments = new ArrayList<>(loanPaymentRepository.findByLoanId(loan.getId()));
+        payments.add(payment);
+
+        // An earlier date also changes how later payments are divided
+        LoanCalculator.Balance balance = balanceToday(loan, payments);
+        for (LoanCalculator.PaymentSplit split : balance.payments()) {
+            split.payment().setInterestPaid(split.interestPaid());
+            split.payment().setPrincipalPaid(split.principalPaid());
+        }
+        loanPaymentRepository.saveAll(payments);
+
+        loan.setAmountPaid((loan.getAmountPaid() == null ? 0 : loan.getAmountPaid()) + payment.getAmount());
+        storeBalance(loan, balance);
+
+        if (balance.paidOff()) {
             loan.setClosed(true);
-            loan.setEndDate(today);
+            loan.setEndDate(paidOn);
         }
 
-        return mapToDTO(loanRepository.save(loan));
+        return mapToDTO(loanRepository.save(loan), payments);
     }
 
-
+    /** Interest due today that is not part of the principal. Closed loans earn none. */
     public double calculateCurrentInterest(UUID userId, Long loanId) {
-        return calculateCurrentInterest(getOwnedLoan(userId, loanId));
+        LoanTransaction loan = getOwnedLoan(userId, loanId);
+        return isClosed(loan) ? 0 : balanceToday(loan, loanPaymentRepository.findByLoanId(loanId)).interest();
     }
-
-    // For callers that already hold an ownership-checked loan
-    double calculateCurrentInterest(LoanTransaction loan) {
-        return calculateInterest(
-                loan.getUpdatedPrincipal(),
-                loan.getInterestRate(), // monthly %
-                loan.getLastCompoundedDate(),
-                LocalDate.now()
-        );
-    }
-
 
     public List<LoanTransactionDTO> getLoansByFarmer(UUID userId, Long farmerId) {
         farmerAccessService.requireOwnFarmer(userId, farmerId);
-        return loanRepository.findByFarmerId(farmerId)
-                .stream()
-                .map(loan -> {
-                    LoanTransactionDTO dto = mapToDTO(loan);
-                    dto.setCurrentInterest(
-                            calculateInterest(
-                                    loan.getUpdatedPrincipal(),
-                                    loan.getInterestRate(),
-                                    loan.getLastCompoundedDate(),
-                                    LocalDate.now()
-                            )
-                    );
-                    return dto;
-                })
-                .collect(Collectors.toList());
+        return toDTOs(farmerId, loanRepository.findByFarmerId(farmerId));
     }
 
     public List<LoanTransactionDTO> getLoansByFarmerAndType(
@@ -258,50 +156,62 @@ public class LoanService {
             Boolean isGiven
     ) {
         farmerAccessService.requireOwnFarmer(userId, farmerId);
-        return loanRepository.findByFarmerIdAndIsGiven(farmerId, isGiven)
+        return toDTOs(farmerId, loanRepository.findByFarmerIdAndIsGiven(farmerId, isGiven));
+    }
+
+    private List<LoanTransactionDTO> toDTOs(Long farmerId, List<LoanTransaction> loans) {
+        // All payments at once, not one query per loan
+        Map<Long, List<LoanPayment>> payments = loanPaymentRepository.findByLoan_Farmer_Id(farmerId)
                 .stream()
-                .map(loan -> {
-                    LoanTransactionDTO dto = mapToDTO(loan);
-                    dto.setCurrentInterest(
-                            calculateInterest(
-                                    loan.getUpdatedPrincipal(),
-                                    loan.getInterestRate(),
-                                    loan.getLastCompoundedDate(),
-                                    LocalDate.now()
-                            )
-                    );
-                    return dto;
-                })
+                .collect(Collectors.groupingBy(p -> p.getLoan().getId()));
+        return loans.stream()
+                .map(loan -> mapToDTO(loan, payments.getOrDefault(loan.getId(), List.of())))
                 .collect(Collectors.toList());
     }
 
+    @Transactional
     public LoanTransactionDTO closeLoan(UUID userId, Long loanId) {
 
         LoanTransaction loan = getOwnedLoan(userId, loanId);
 
-        if (loan.getClosed())
+        if (isClosed(loan))
             throw new IllegalStateException("Loan already closed");
 
-        LocalDate today = LocalDate.now();
+        List<LoanPayment> payments = loanPaymentRepository.findByLoanId(loanId);
+        LoanCalculator.Balance balance = balanceToday(loan, payments);
 
-        applyCompounding(loan);
-
-        double finalInterest = calculateInterest(
-                loan.getUpdatedPrincipal(),
-                loan.getInterestRate(),
-                loan.getLastCompoundedDate(),
-                today
-        );
-
-        loan.setFinalInterest(finalInterest);
+        storeBalance(loan, balance);
+        loan.setFinalInterest(balance.interest());
         loan.setRemainingPrincipal(0.0);
         loan.setClosed(true);
-        loan.setEndDate(today);
+        loan.setEndDate(LocalDate.now());
 
-        return mapToDTO(loanRepository.save(loan));
+        return mapToDTO(loanRepository.save(loan), payments);
     }
 
-    public LoanTransactionDTO mapToDTO(LoanTransaction loan) {
+    private LoanCalculator.Balance balanceToday(LoanTransaction loan, List<LoanPayment> payments) {
+        return loanCalculator.balanceOn(LocalDate.now(), loan, payments);
+    }
+
+    // Reads always recalculate; these columns keep the state of the last change
+    private void storeBalance(LoanTransaction loan, LoanCalculator.Balance balance) {
+        loan.setRemainingPrincipal(balance.principal());
+        loan.setUpdatedPrincipal(loan.getPrincipal() + balance.addedInterest());
+        loan.setLastCompoundedDate(balance.lastMaturityDate());
+        loan.setNextMaturityDate(balance.nextMaturityDate());
+        loan.setNearMaturity(isNear(balance.nextMaturityDate()));
+    }
+
+    private boolean isClosed(LoanTransaction loan) {
+        return Boolean.TRUE.equals(loan.getClosed());
+    }
+
+    private boolean isNear(LocalDate maturityDate) {
+        return maturityDate != null && ChronoUnit.DAYS.between(LocalDate.now(), maturityDate) <= 30;
+    }
+
+    /** Open loans show today's balance. Closed loans keep the figures they were closed with. */
+    private LoanTransactionDTO mapToDTO(LoanTransaction loan, List<LoanPayment> payments) {
         LoanTransactionDTO dto = new LoanTransactionDTO();
         dto.setId(loan.getId());
         dto.setFarmerId(loan.getFarmer().getId());
@@ -321,10 +231,19 @@ public class LoanService {
         dto.setBondImagePath(loan.getBondImagePath());
         dto.setMaturityPeriodYears(loan.getMaturityPeriodYears());
         dto.setNextMaturityDate(loan.getNextMaturityDate());
-        dto.setNearMaturity(
-                loan.getNextMaturityDate() != null &&
-                        ChronoUnit.DAYS.between(LocalDate.now(), loan.getNextMaturityDate()) <= 30
-        );
+        if (isClosed(loan)) {
+            dto.setNearMaturity(false);
+            dto.setCurrentInterest(0.0);
+            return dto;
+        }
+
+        LoanCalculator.Balance balance = balanceToday(loan, payments);
+        dto.setRemainingPrincipal(balance.principal());
+        dto.setUpdatedPrincipal((loan.getPrincipal() == null ? 0 : loan.getPrincipal()) + balance.addedInterest());
+        dto.setCurrentInterest(balance.interest());
+        dto.setLastCompoundedDate(balance.lastMaturityDate());
+        dto.setNextMaturityDate(balance.nextMaturityDate());
+        dto.setNearMaturity(isNear(balance.nextMaturityDate()));
         return dto;
     }
 
@@ -335,20 +254,26 @@ public class LoanService {
     }
 
     public List<LoanPaymentDTO> getPaymentsByLoanId(UUID userId, Long loanId) {
+        LoanTransaction loan = getOwnedLoan(userId, loanId);
+        List<LoanPayment> payments = loanPaymentRepository.findByLoanId(loanId);
 
-        getOwnedLoan(userId, loanId);
-
-        return loanPaymentRepository.findByLoanId(loanId)
-                .stream()
-                .map(p -> {
-                    LoanPaymentDTO dto = new LoanPaymentDTO();
-                    dto.setId(p.getId());
-                    dto.setAmount(p.getAmount());
-                    dto.setInterestPaid(p.getInterestPaid());
-                    dto.setPrincipalPaid(p.getPrincipalPaid());
-                    dto.setPaymentDate(p.getPaymentDate());
-                    return dto;
-                })
+        if (isClosed(loan)) {
+            return payments.stream()
+                    .map(p -> toPaymentDTO(p, p.getInterestPaid(), p.getPrincipalPaid()))
+                    .collect(Collectors.toList());
+        }
+        return balanceToday(loan, payments).payments().stream()
+                .map(split -> toPaymentDTO(split.payment(), split.interestPaid(), split.principalPaid()))
                 .collect(Collectors.toList());
+    }
+
+    private LoanPaymentDTO toPaymentDTO(LoanPayment payment, Double interestPaid, Double principalPaid) {
+        LoanPaymentDTO dto = new LoanPaymentDTO();
+        dto.setId(payment.getId());
+        dto.setAmount(payment.getAmount());
+        dto.setInterestPaid(interestPaid);
+        dto.setPrincipalPaid(principalPaid);
+        dto.setPaymentDate(payment.getPaymentDate());
+        return dto;
     }
 }
