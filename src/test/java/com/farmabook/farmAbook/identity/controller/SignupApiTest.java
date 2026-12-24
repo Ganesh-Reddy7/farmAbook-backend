@@ -8,6 +8,7 @@ import com.farmabook.farmAbook.identity.dto.SignupResponseDTO;
 import com.farmabook.farmAbook.identity.entity.Role;
 import com.farmabook.farmAbook.identity.repository.RoleRepository;
 import com.farmabook.farmAbook.identity.service.RoleService;
+import com.farmabook.farmAbook.identity.service.UserPhotoService;
 import com.farmabook.farmAbook.identity.service.UserService;
 
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ class SignupApiTest {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private RoleRepository roleRepository;
     @MockitoBean private UserService userService;
+    @MockitoBean private UserPhotoService userPhotoService;
 
     @Test
     void rolesArePublicAndMatchTheAppContract() throws Exception {

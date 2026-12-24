@@ -218,14 +218,26 @@ public class UserService {
     }
 
     // Wrong passwords count towards the same lock as failed logins
-    @Transactional
-    public void changePassword(UUID userId, PasswordChangeDTO dto) {
-        User user = requireUser(userId);
+    private void checkPassword(User user, String password) {
         loginAttemptService.checkNotLocked(user.getPhone());
-        if (!passwordEncoder.matches(dto.getCurrentPassword(), user.getPassword())) {
+        if (!passwordEncoder.matches(password, user.getPassword())) {
             loginAttemptService.recordFailure(user.getPhone());
             throw new BadCredentialsException("Current password is wrong");
         }
+    }
+
+    // Stops the login and keeps every record, so it can be undone by setting is_active again
+    @Transactional
+    public void closeAccount(UUID userId, String password) {
+        User user = requireUser(userId);
+        checkPassword(user, password);
+        user.setIsActive(false);
+    }
+
+    @Transactional
+    public void changePassword(UUID userId, PasswordChangeDTO dto) {
+        User user = requireUser(userId);
+        checkPassword(user, dto.getCurrentPassword());
         if (dto.getNewPassword().equals(dto.getCurrentPassword())) {
             throw new DuplicateResourceException("Please choose a password you are not using now");
         }

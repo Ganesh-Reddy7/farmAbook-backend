@@ -1,5 +1,8 @@
 package com.farmabook.farmAbook.identity.controller;
 
+import com.farmabook.farmAbook.identity.dto.AccountCloseDTO;
+import com.farmabook.farmAbook.identity.dto.PhotoDTO;
+import com.farmabook.farmAbook.identity.service.UserPhotoService;
 import com.farmabook.farmAbook.identity.dto.AccountUpdateDTO;
 import com.farmabook.farmAbook.identity.dto.PasswordChangeDTO;
 import com.farmabook.farmAbook.common.dto.ApiResponse;
@@ -33,6 +36,9 @@ public class UserController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private UserPhotoService userPhotoService;
 
     @Autowired
     private JwtUtil jwtUtil;
@@ -99,6 +105,36 @@ public class UserController {
             @RequestBody @Valid PasswordChangeDTO request) {
         userService.changePassword(userId, request);
         return ApiResponseUtil.success("Password changed successfully", null);
+    }
+
+    // The response is null when there is no photo
+    @GetMapping("/me/photo")
+    public ResponseEntity<ApiResponse<PhotoDTO>> getMyPhoto(@AuthenticationPrincipal UUID userId) {
+        return ApiResponseUtil.success("Photo fetched successfully", userPhotoService.getPhoto(userId));
+    }
+
+    @PutMapping("/me/photo")
+    public ResponseEntity<ApiResponse<Void>> saveMyPhoto(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid PhotoDTO request) {
+        if (!userPhotoService.savePhoto(userId, request.getImage())) {
+            return ApiResponseUtil.error(HttpStatus.BAD_REQUEST, "Please choose a JPEG or PNG picture", null);
+        }
+        return ApiResponseUtil.success("Photo saved successfully", null);
+    }
+
+    @DeleteMapping("/me/photo")
+    public ResponseEntity<ApiResponse<Void>> deleteMyPhoto(@AuthenticationPrincipal UUID userId) {
+        userPhotoService.deletePhoto(userId);
+        return ApiResponseUtil.success("Photo removed successfully", null);
+    }
+
+    @PostMapping("/me/close")
+    public ResponseEntity<ApiResponse<Void>> closeMyAccount(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid AccountCloseDTO request) {
+        userService.closeAccount(userId, request.getPassword());
+        return ApiResponseUtil.success("Account closed successfully", null);
     }
 
     // Get user by ID

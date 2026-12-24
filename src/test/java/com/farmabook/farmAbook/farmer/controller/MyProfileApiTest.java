@@ -16,10 +16,13 @@ import com.farmabook.farmAbook.farmer.service.FarmerService;
 import com.farmabook.farmAbook.identity.controller.UserController;
 import com.farmabook.farmAbook.identity.entity.User;
 import com.farmabook.farmAbook.identity.repository.RoleRepository;
+import com.farmabook.farmAbook.identity.entity.UserPhoto;
+import com.farmabook.farmAbook.identity.repository.UserPhotoRepository;
 import com.farmabook.farmAbook.identity.repository.UserRepository;
 import com.farmabook.farmAbook.identity.repository.UserRoleRepository;
 import com.farmabook.farmAbook.identity.service.LoginAttemptService;
 import com.farmabook.farmAbook.identity.service.ProfileCompletionService;
+import com.farmabook.farmAbook.identity.service.UserPhotoService;
 import com.farmabook.farmAbook.identity.service.UserService;
 import com.farmabook.farmAbook.land.repository.ParcelRepository;
 
@@ -28,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -38,12 +42,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.Base64;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -53,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** A user reads and changes their own account, password and farmer details. */
 @WebMvcTest({UserController.class, FarmerController.class})
 @Import({SecurityConfig.class, SecurityBeans.class, JwtAuthenticationFilter.class, JwtUtil.class,
-        UserService.class, FarmerService.class, FarmerProfileCalculator.class})
+        UserService.class, UserPhotoService.class, FarmerService.class, FarmerProfileCalculator.class})
 class MyProfileApiTest {
 
     private static final UUID ME = UUID.randomUUID();
@@ -64,6 +70,7 @@ class MyProfileApiTest {
     @Autowired private JwtUtil jwtUtil;
     @Autowired private PasswordEncoder passwordEncoder;
     @MockitoBean private UserRepository userRepository;
+    @MockitoBean private UserPhotoRepository photoRepository;
     @MockitoBean private FarmerRepository farmerRepository;
     @MockitoBean private RoleRepository roleRepository;
     @MockitoBean private UserRoleRepository userRoleRepository;
@@ -108,6 +115,8 @@ class MyProfileApiTest {
 
     @ParameterizedTest
     @CsvSource({"GET,/api/users/me", "PATCH,/api/users/me", "POST,/api/users/me/password",
+            "POST,/api/users/me/close",
+            "GET,/api/users/me/photo", "PUT,/api/users/me/photo", "DELETE,/api/users/me/photo",
             "GET,/api/farmers/me", "PATCH,/api/farmers/me"})
     void needsLogin(String method, String path) throws Exception {
         mockMvc.perform(request(HttpMethod.valueOf(method), path)
@@ -170,6 +179,42 @@ class MyProfileApiTest {
     void newPasswordMustBeLongEnoughAndDifferent() throws Exception {
         changePassword(PASSWORD, "short").andExpect(status().isBadRequest());
         changePassword(PASSWORD, PASSWORD).andExpect(status().isConflict());
+    }
+
+    @Test
+    void closingNeedsThePasswordAndKeepsTheUser() throws Exception {
+        send(HttpMethod.POST, "/api/users/me/close", "{\"password\":\"wrong\"}")
+                .andExpect(status().isUnauthorized());
+        assertThat(user.getIsActive()).isTrue();
+        send(HttpMethod.POST, "/api/users/me/close", "{\"password\":\"%s\"}".formatted(PASSWORD))
+                .andExpect(status().isOk());
+        assertThat(user.getIsActive()).isFalse();
+        verify(userRepository, never()).delete(any());
+    }
+
+    @Test
+    void savesAndReturnsAPhoto() throws Exception {
+        String jpeg = Base64.getEncoder().encodeToString(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2});
+        send(HttpMethod.GET, "/api/users/me/photo", "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.response").isEmpty());
+        send(HttpMethod.PUT, "/api/users/me/photo", "{\"image\":\"%s\"}".formatted(jpeg))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<UserPhoto> saved = ArgumentCaptor.forClass(UserPhoto.class);
+        verify(photoRepository).save(saved.capture());
+        assertThat(saved.getValue().getUserId()).isEqualTo(ME);
+        when(photoRepository.findById(ME)).thenReturn(Optional.of(saved.getValue()));
+        send(HttpMethod.GET, "/api/users/me/photo", "")
+                .andExpect(jsonPath("$.response.image").value(jpeg));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"aGVsbG8gd29ybGQ=", "not base64!", ""})
+    void refusesWhatIsNotAPicture(String image) throws Exception {
+        send(HttpMethod.PUT, "/api/users/me/photo", "{\"image\":\"%s\"}".formatted(image))
+                .andExpect(status().isBadRequest());
+        verify(photoRepository, never()).save(any());
     }
 
     @Test
