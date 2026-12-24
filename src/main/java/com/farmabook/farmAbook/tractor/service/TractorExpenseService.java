@@ -1,5 +1,7 @@
 package com.farmabook.farmAbook.tractor.service;
 
+import java.util.LinkedHashMap;
+import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.ExpenseTrendRangeDTO;
@@ -90,13 +92,14 @@ public class TractorExpenseService {
         List<YearlyExpenseDTO> yearlyList = new ArrayList<>();
 
         for (int year = startYear; year <= endYear; year++) {
+            FinancialYear fy = new FinancialYear(year);
 
             List<TractorExpense> expenses =
-                    expenseRepository.findByFarmerAndYear(farmerId, year);
+                    expenseRepository.findByFarmerIdAndExpenseDateBetween(farmerId, fy.start(), fy.end());
 
             // Create monthly totals map initialized with zeros
-            Map<Integer, Double> monthly = new HashMap<>();
-            for (int m = 1; m <= 12; m++) monthly.put(m, 0.0);
+            Map<Integer, Double> monthly = new LinkedHashMap<>(); // April first
+            for (int m : FinancialYear.MONTHS) monthly.put(m, 0.0);
 
             // Fill actual expenses
             for (TractorExpense e : expenses) {
@@ -107,7 +110,6 @@ public class TractorExpenseService {
             // Convert to DTO list
             List<MonthlyExpenseDTO> monthlyDTOs = monthly.entrySet()
                     .stream()
-                    .sorted(Map.Entry.comparingByKey())
                     .map(entry -> new MonthlyExpenseDTO(
                             Month.of(entry.getKey()).name().substring(0, 3),
                             entry.getValue()
@@ -172,7 +174,13 @@ public class TractorExpenseService {
     public List<TractorExpenseDTO> getExpensesByFilter(UUID userId, Long farmerId, Integer year, Integer month) {
         farmerAccessService.requireOwnFarmer(userId, farmerId);
 
-        List<TractorExpense> expenses = expenseRepository.findExpensesFlexible(farmerId, year, month);
+        List<TractorExpense> expenses;
+        if (year != null && month == null) {
+            FinancialYear fy = new FinancialYear(year);
+            expenses = expenseRepository.findByFarmerIdAndExpenseDateBetween(farmerId, fy.start(), fy.end());
+        } else {
+            expenses = expenseRepository.findExpensesFlexible(farmerId, year, month);
+        }
 
         return expenses.stream()
                 .map(this::mapToDTO)

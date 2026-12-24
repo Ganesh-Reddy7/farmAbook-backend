@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.tractor.service.impl;
 
+import java.time.Duration;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.CreateScheduleRequest;
 import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
@@ -194,7 +195,16 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
                 .expectedJobCost(s.getExpectedJobCost())
                 .expectedFuelLitres(s.getExpectedFuelLitres())
                 .expectedFuelCost(expectedFuelCost)
+                .elapsedSeconds(elapsedSeconds(s))
                 .build();
+    }
+
+    // A job is only updated when its status changes, so updatedAt is when it was started
+    private Long elapsedSeconds(TractorSchedule s) {
+        if (s.getStatus() != TractorScheduleStatus.IN_PROGRESS || s.getUpdatedAt() == null) {
+            return null;
+        }
+        return Math.max(Duration.between(s.getUpdatedAt(), LocalDateTime.now()).toSeconds(), 0);
     }
 
 

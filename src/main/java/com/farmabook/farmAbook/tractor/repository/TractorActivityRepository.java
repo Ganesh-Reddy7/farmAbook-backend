@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.tractor.repository;
 
+import java.time.LocalDate;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,13 +14,13 @@ import java.util.List;
 public interface TractorActivityRepository extends JpaRepository<TractorActivity, Long> {
     List<TractorActivity> findByFarmerId(Long farmerId);
     List<TractorActivity> findByTractorId(Long tractorId);
+
+    List<TractorActivity> findByFarmerIdAndActivityDateBetween(Long farmerId, LocalDate start, LocalDate end);
+
+    List<TractorActivity> findByFarmerIdAndTractorIdAndActivityDateBetween(
+            Long farmerId, Long tractorId, LocalDate start, LocalDate end);
+
     List<TractorActivity> findByClientId(Long clientId);
-    @Query("SELECT a FROM TractorActivity a " +
-            "WHERE a.farmer.id = :farmerId " +
-            "AND YEAR(a.activityDate) = :year")
-    List<TractorActivity> findByFarmerAndYear(
-            @Param("farmerId") Long farmerId,
-            @Param("year") int year);
     @Query("""
     SELECT a FROM TractorActivity a
     WHERE a.farmer.id = :farmerId
@@ -31,17 +32,4 @@ public interface TractorActivityRepository extends JpaRepository<TractorActivity
             @Param("year") Integer year,
             @Param("month") Integer month
     );
-    @Query("""
-    SELECT a FROM TractorActivity a
-    WHERE a.farmer.id = :farmerId
-      AND YEAR(a.activityDate) = :year
-      AND (:tractorId IS NULL OR a.tractor.id = :tractorId)
-""")
-    List<TractorActivity> findMonthlyReturnsFlexible(
-            @Param("farmerId") Long farmerId,
-            @Param("year") int year,
-            @Param("tractorId") Long tractorId
-    );
-
-
 }

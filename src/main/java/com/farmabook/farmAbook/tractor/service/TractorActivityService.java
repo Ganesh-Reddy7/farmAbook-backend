@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.tractor.service;
 
+import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.ActivityMonthlyDTO;
@@ -29,6 +30,9 @@ import java.util.stream.Collectors;
 
 @Service
 public class TractorActivityService {
+
+    /** Half a paisa: amounts are doubles, so a full payment may differ slightly from the balance. */
+    private static final double ROUNDING = 0.005;
 
     private final TractorActivityRepository activityRepository;
     private final TractorRepository tractorRepository;
@@ -112,6 +116,13 @@ public class TractorActivityService {
     public TractorActivity addPayment(UUID userId, Long activityId, Double paymentAmount) {
         TractorActivity activity = getOwnedActivity(userId, activityId);
 
+        if (paymentAmount == null || !(paymentAmount > 0)) {
+            throw new IllegalArgumentException("Payment amount must be > 0");
+        }
+        if (paymentAmount > activity.getAmountEarned() - activity.getAmountPaid() + ROUNDING) {
+            throw new IllegalArgumentException("Payment is more than the balance");
+        }
+
         double newPaid = activity.getAmountPaid() + paymentAmount;
         double remaining = Math.max(activity.getAmountEarned() - newPaid, 0.0);
 
@@ -179,7 +190,7 @@ public class TractorActivityService {
 
         // ✅ Total acres
         double totalAcres = activities.stream()
-                .mapToDouble(TractorActivity::getAcresWorked)
+                .mapToDouble(a -> a.getAcresWorked() != null ? a.getAcresWorked() : 0.0)
                 .sum();
 
         // ✅ Status-wise grouping by paymentStatus string
@@ -208,8 +219,9 @@ public class TractorActivityService {
         response.setEndYear(endYear);
         List<ActivityYearlyDataDTO> yearlyList = new ArrayList<>();
         for (int year = startYear; year <= endYear; year++) {
+            FinancialYear fy = new FinancialYear(year);
             List<TractorActivity> activities =
-                    activityRepository.findByFarmerAndYear(farmerId, year);
+                    activityRepository.findByFarmerIdAndActivityDateBetween(farmerId, fy.start(), fy.end());
             Map<Integer, List<TractorActivity>> grouped =
                     activities.stream().collect(Collectors.groupingBy(a -> a.getActivityDate().getMonthValue()));
 
@@ -218,7 +230,7 @@ public class TractorActivityService {
 
             List<ActivityMonthlyDTO> monthlyList = new ArrayList<>();
 
-            for (int month = 1; month <= 12; month++) {
+            for (int month : FinancialYear.MONTHS) {
                 List<TractorActivity> monthList = grouped.getOrDefault(month, List.of());
 
                 double total = monthList.stream()
@@ -267,8 +279,13 @@ public class TractorActivityService {
     public ClientActivitySummaryDTO getActivitiesByFarmer(UUID userId, Long farmerId, Integer year, Integer month) {
         farmerAccessService.requireOwnFarmer(userId, farmerId);
         // Fetch from DB
-        List<TractorActivity> activities =
-                activityRepository.findActivitiesFlexible(farmerId, year, month);
+        List<TractorActivity> activities;
+        if (year != null && month == null) {
+            FinancialYear fy = new FinancialYear(year);
+            activities = activityRepository.findByFarmerIdAndActivityDateBetween(farmerId, fy.start(), fy.end());
+        } else {
+            activities = activityRepository.findActivitiesFlexible(farmerId, year, month);
+        }
 
         List<TractorActivityDTO> activityDTOs = activities.stream()
                 .map(this::toDTO)
@@ -288,7 +305,7 @@ public class TractorActivityService {
                 .sum();
 
         double totalAcres = activities.stream()
-                .mapToDouble(TractorActivity::getAcresWorked)
+                .mapToDouble(a -> a.getAcresWorked() != null ? a.getAcresWorked() : 0.0)
                 .sum();
 
         Map<String, List<TractorActivityDTO>> statusWise =

@@ -1,5 +1,7 @@
 package com.farmabook.farmAbook.tractor.service;
 
+import java.util.LinkedHashMap;
+import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.MonthlyStatsDTO;
@@ -143,20 +145,23 @@ public class TractorService {
         List<YearlyStatsDTO> yearlyData = new ArrayList<>();
 
         for (int year = startYear; year <= endYear; year++) {
-            List<TractorExpense> expenses = expenseRepo.findByFarmerAndYear(farmerId, year);
-            List<TractorActivity> activities = activityRepo.findByFarmerAndYear(farmerId, year);
+            FinancialYear fy = new FinancialYear(year);
+            List<TractorExpense> expenses =
+                    expenseRepo.findByFarmerIdAndExpenseDateBetween(farmerId, fy.start(), fy.end());
+            List<TractorActivity> activities =
+                    activityRepo.findByFarmerIdAndActivityDateBetween(farmerId, fy.start(), fy.end());
             double totalExpenses = expenses.stream()
-                    .mapToDouble(TractorExpense::getCost)
+                    .mapToDouble(e -> orZero(e.getCost()))
                     .sum();
             double fuelLitres = expenses.stream()
-                    .filter(e -> e.getType().equalsIgnoreCase("FUEL"))
-                    .mapToDouble(TractorExpense::getLitres)
+                    .filter(e -> "FUEL".equalsIgnoreCase(e.getType()))
+                    .mapToDouble(e -> orZero(e.getLitres()))
                     .sum();
             double totalReturns = activities.stream()
-                    .mapToDouble(TractorActivity::getAmountEarned)
+                    .mapToDouble(a -> orZero(a.getAmountEarned()))
                     .sum();
             double acresWorked = activities.stream()
-                    .mapToDouble(TractorActivity::getAcresWorked)
+                    .mapToDouble(a -> orZero(a.getAcresWorked()))
                     .sum();
 
             YearlyStatsDTO dto = new YearlyStatsDTO();
@@ -177,12 +182,19 @@ public class TractorService {
 
     public MonthlyStatsResponse getMonthlyStats(UUID userId, Long farmerId, Integer year, Long tractorId) {
         farmerAccessService.requireOwnFarmer(userId, farmerId);
-        List<TractorActivity> activities = activityRepo.findMonthlyReturnsFlexible(farmerId, year, tractorId);
+        FinancialYear fy = new FinancialYear(year);
+        List<TractorActivity> activities = tractorId == null
+                ? activityRepo.findByFarmerIdAndActivityDateBetween(farmerId, fy.start(), fy.end())
+                : activityRepo.findByFarmerIdAndTractorIdAndActivityDateBetween(
+                        farmerId, tractorId, fy.start(), fy.end());
 
-        List<TractorExpense> expenses = expenseRepo.findMonthlyExpensesFlexible(farmerId, year, tractorId);
-        Map<Integer, MonthlyStatsDTO> map = new HashMap<>();
+        List<TractorExpense> expenses = tractorId == null
+                ? expenseRepo.findByFarmerIdAndExpenseDateBetween(farmerId, fy.start(), fy.end())
+                : expenseRepo.findByFarmerIdAndTractorIdAndExpenseDateBetween(
+                        farmerId, tractorId, fy.start(), fy.end());
+        Map<Integer, MonthlyStatsDTO> map = new LinkedHashMap<>(); // April first
 
-        for (int i = 1; i <= 12; i++) {
+        for (int i : FinancialYear.MONTHS) {
             MonthlyStatsDTO dto = new MonthlyStatsDTO();
             dto.setMonth(Month.of(i).getDisplayName(TextStyle.SHORT, Locale.ENGLISH));
             map.put(i, dto);
@@ -191,14 +203,14 @@ public class TractorService {
             int m = a.getActivityDate().getMonthValue();
             MonthlyStatsDTO dto = map.get(m);
 
-            dto.setReturnsAmount(dto.getReturnsAmount() + a.getAmountEarned());
-            dto.setAcresWorked(dto.getAcresWorked() + a.getAcresWorked());
+            dto.setReturnsAmount(dto.getReturnsAmount() + orZero(a.getAmountEarned()));
+            dto.setAcresWorked(dto.getAcresWorked() + orZero(a.getAcresWorked()));
         }
         for (TractorExpense e : expenses) {
             int m = e.getExpenseDate().getMonthValue();
             MonthlyStatsDTO dto = map.get(m);
 
-            dto.setExpenseAmount(dto.getExpenseAmount() + e.getCost());
+            dto.setExpenseAmount(dto.getExpenseAmount() + orZero(e.getCost()));
 
             if (e.getLitres() != null) {
                 dto.setFuelLitres(dto.getFuelLitres() + e.getLitres());
@@ -210,6 +222,10 @@ public class TractorService {
         response.setYear(year);
         response.setMonthlyData(new ArrayList<>(map.values()));
         return response;
+    }
+
+    private double orZero(Double value) {
+        return value != null ? value : 0.0;
     }
 
     private TractorResponseDTO toDTO(Tractor tractor) {
