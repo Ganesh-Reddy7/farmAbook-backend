@@ -11,7 +11,7 @@ import java.util.UUID;
 public class CropProfitDTO {
     private UUID cropId;
     private String cropName;
-    private String cropDisplayName; // in the language of the farmer's state
+    private String cropDisplayName; // in the language of the request, else of the farmer's state
     private BigDecimal totalInvestment;
     private BigDecimal totalReturns;
     private BigDecimal totalProduction;

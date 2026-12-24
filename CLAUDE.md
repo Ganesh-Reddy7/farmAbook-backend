@@ -96,6 +96,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Maintain backward compatibility.
 - Handle HTTP status codes consistently.
 - Document API changes.
+- The app sends its language in `Accept-Language`. Use `CropNameService.displayName` for local crop names.
 
 ## Testing
 

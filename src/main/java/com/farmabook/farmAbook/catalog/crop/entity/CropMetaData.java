@@ -6,7 +6,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Data
@@ -38,6 +40,11 @@ public class CropMetaData {
             Map.entry("22", "hi")   // Chhattisgarh
     );
 
+    /** Languages of the app to the keys used in vernacular_names, best first. */
+    private static final Map<String, List<String>> LANGUAGE_KEYS = Map.of(
+            "te", List.of("tg", "ap"),
+            "hi", List.of("hi"));
+
     @Id
     @GeneratedValue
     @Column(name = "id", updatable = false, nullable = false)
@@ -68,6 +75,20 @@ public class CropMetaData {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private OffsetDateTime updatedAt;
+
+    /** The name in a language ("te", "hi"), or null when the crop has none in it. */
+    public String getNameInLanguage(String language) {
+        if (vernacularNames == null) {
+            return null;
+        }
+        return LANGUAGE_KEYS.getOrDefault(language, List.of()).stream()
+                .map(vernacularNames::get)
+                .filter(Objects::nonNull)
+                .map(entry -> entry.getNameLocal() != null ? entry.getNameLocal() : entry.getName())
+                .filter(name -> name != null && !name.isBlank())
+                .findFirst()
+                .orElse(null);
+    }
 
     // Returns the best available name for a given state code, falling back to the crop's default English name
     public String getVernacularName(String stateCode) {

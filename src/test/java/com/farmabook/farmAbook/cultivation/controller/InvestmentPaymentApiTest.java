@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.cultivation.controller;
 
 import com.farmabook.farmAbook.catalog.crop.entity.CropMetaData;
+import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
 import com.farmabook.farmAbook.common.config.SecurityConfig;
 import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.security.JwtUtil;
@@ -44,7 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(InvestmentController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, InvestmentService.class})
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, InvestmentService.class,
+        CropNameService.class})
 class InvestmentPaymentApiTest {
 
     private static final UUID OWNER = UUID.randomUUID();

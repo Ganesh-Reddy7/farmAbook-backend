@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.cultivation.service;
 
+import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
 import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.cultivation.dto.CropReturnCreateRequestDTO;
@@ -27,15 +28,18 @@ public class CropReturnService {
     private final ParcelCropCycleRepository parcelCropCycleRepository;
     private final FarmerAccessService farmerAccessService;
     private final CropCycleTotalsService cropCycleTotalsService;
+    private final CropNameService cropNameService;
 
     public CropReturnService(CropReturnRepository cropReturnRepository,
                              ParcelCropCycleRepository parcelCropCycleRepository,
                              FarmerAccessService farmerAccessService,
-                             CropCycleTotalsService cropCycleTotalsService) {
+                             CropCycleTotalsService cropCycleTotalsService,
+                             CropNameService cropNameService) {
         this.cropReturnRepository = cropReturnRepository;
         this.parcelCropCycleRepository = parcelCropCycleRepository;
         this.farmerAccessService = farmerAccessService;
         this.cropCycleTotalsService = cropCycleTotalsService;
+        this.cropNameService = cropNameService;
     }
 
     @Transactional
@@ -112,8 +116,7 @@ public class CropReturnService {
         dto.setCycleId(cycle.getCycleId());
         dto.setCropId(cycle.getCrop().getId());
         dto.setCropName(cycle.getCrop().getCropName());
-        dto.setCropDisplayName(cycle.getCrop().getVernacularName(
-                parcel.getState() != null ? parcel.getState().getStateCode() : null));
+        dto.setCropDisplayName(cropNameService.displayName(cycle.getCrop(), parcel.getState()));
         dto.setYear(cycle.getYear());
         dto.setSeason(cycle.getSeason());
         return dto;

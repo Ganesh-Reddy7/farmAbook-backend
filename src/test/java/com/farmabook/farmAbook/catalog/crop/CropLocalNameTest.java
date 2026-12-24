@@ -43,4 +43,11 @@ class CropLocalNameTest {
     void usesEnglishWithoutAState() {
         assertThat(crop.getVernacularName(null)).isEqualTo("Bitter Gourd");
     }
+
+    @Test
+    void findsTheNameInALanguage() {
+        assertThat(crop.getNameInLanguage("te")).isEqualTo("కాకర"); // from Andhra Pradesh, Telangana has none
+        assertThat(crop.getNameInLanguage("hi")).isEqualTo("करेला");
+        assertThat(crop.getNameInLanguage("en")).isNull();
+    }
 }

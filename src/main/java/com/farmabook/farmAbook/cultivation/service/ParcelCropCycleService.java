@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.cultivation.service;
 
 import com.farmabook.farmAbook.catalog.crop.entity.CropMetaData;
 import com.farmabook.farmAbook.catalog.crop.repository.CropMetaDataRepository;
+import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
 import com.farmabook.farmAbook.cultivation.dto.AllocatedCropDTO;
 import com.farmabook.farmAbook.cultivation.dto.ParcelAreaAvailabilityDTO;
 import com.farmabook.farmAbook.cultivation.dto.ParcelCropAllocationDTO;
@@ -32,6 +33,8 @@ public class ParcelCropCycleService {
     private ParcelCropCycleRepository parcelCropCycleRepository;
     @Autowired
     private CropMetaDataRepository cropMetaDataRepository;
+    @Autowired
+    private CropNameService cropNameService;
     @Autowired
     FarmerRepository farmerRepository;
     @Autowired
@@ -325,11 +328,7 @@ public class ParcelCropCycleService {
         dto.setCropId(cycle.getCrop().getId());
         dto.setCropName(cycle.getCrop().getCropName());
 
-        String stateCode = cycle.getParcel().getState() != null
-                ? cycle.getParcel().getState().getStateCode() : null;
-        dto.setCropDisplayName(stateCode != null
-                ? cycle.getCrop().getVernacularName(stateCode)
-                : cycle.getCrop().getCropName());
+        dto.setCropDisplayName(cropNameService.displayName(cycle.getCrop(), cycle.getParcel().getState()));
 
         dto.setArea(cycle.getArea());
         dto.setSowingDate(cycle.getSowingDate());

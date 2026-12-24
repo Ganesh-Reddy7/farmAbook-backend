@@ -2,6 +2,8 @@ package com.farmabook.farmAbook.cultivation.service;
 
 import com.farmabook.farmAbook.catalog.crop.entity.CropMetaData;
 import com.farmabook.farmAbook.catalog.crop.repository.CropMetaDataRepository;
+import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
+import com.farmabook.farmAbook.catalog.location.entity.State;
 import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.cultivation.dto.CropProfitDTO;
 import com.farmabook.farmAbook.cultivation.dto.CropProfitReportDTO;
@@ -38,15 +40,18 @@ public class CultivationReportService {
     private final CropReturnRepository cropReturnRepository;
     private final CropMetaDataRepository cropMetaDataRepository;
     private final FarmerAccessService farmerAccessService;
+    private final CropNameService cropNameService;
 
     public CultivationReportService(InvestmentRepository investmentRepository,
                                     CropReturnRepository cropReturnRepository,
                                     CropMetaDataRepository cropMetaDataRepository,
-                                    FarmerAccessService farmerAccessService) {
+                                    FarmerAccessService farmerAccessService,
+                                    CropNameService cropNameService) {
         this.investmentRepository = investmentRepository;
         this.cropReturnRepository = cropReturnRepository;
         this.cropMetaDataRepository = cropMetaDataRepository;
         this.farmerAccessService = farmerAccessService;
+        this.cropNameService = cropNameService;
     }
 
     // One row per financial year, oldest first; years without entries are zero
@@ -101,10 +106,9 @@ public class CultivationReportService {
 
         Set<UUID> cropIds = new HashSet<>(invested.keySet());
         cropIds.addAll(returned.keySet());
-        String stateCode = farmer.getState() != null ? farmer.getState().getStateCode() : null;
 
         List<CropProfitDTO> crops = cropMetaDataRepository.findAllById(cropIds).stream()
-                .map(crop -> toProfit(crop, stateCode, invested.get(crop.getId()), returned.get(crop.getId())))
+                .map(crop -> toProfit(crop, farmer.getState(), invested.get(crop.getId()), returned.get(crop.getId())))
                 .toList();
 
         Comparator<CropProfitDTO> byProfit = Comparator.comparing(CropProfitDTO::getProfit)
@@ -114,11 +118,11 @@ public class CultivationReportService {
                 crops.stream().sorted(byProfit).limit(CROPS_PER_LIST).toList());
     }
 
-    private CropProfitDTO toProfit(CropMetaData crop, String stateCode, BigDecimal invested,
+    private CropProfitDTO toProfit(CropMetaData crop, State state, BigDecimal invested,
                                    CropReturnRepository.CropTotals returned) {
         BigDecimal investment = money(invested);
         BigDecimal returns = money(returned != null ? returned.getAmount() : null);
-        return new CropProfitDTO(crop.getId(), crop.getCropName(), crop.getVernacularName(stateCode),
+        return new CropProfitDTO(crop.getId(), crop.getCropName(), cropNameService.displayName(crop, state),
                 investment, returns, money(returned != null ? returned.getQuantity() : null),
                 returns.subtract(investment));
     }

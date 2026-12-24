@@ -17,7 +17,7 @@ public class ParcelCropCycleResponseDTO {
 
     private UUID cropId;
     private String cropName;
-    private String cropDisplayName; // localized to the parcel's state
+    private String cropDisplayName; // in the language of the request, else of the parcel's state
 
     private BigDecimal area;
     private LocalDate sowingDate;

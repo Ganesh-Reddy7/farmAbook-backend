@@ -1,7 +1,10 @@
 package com.farmabook.farmAbook.cultivation.controller;
 
 import com.farmabook.farmAbook.catalog.crop.entity.CropMetaData;
+import com.farmabook.farmAbook.catalog.crop.entity.VernacularName;
 import com.farmabook.farmAbook.catalog.crop.repository.CropMetaDataRepository;
+import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
+import com.farmabook.farmAbook.catalog.location.entity.State;
 import com.farmabook.farmAbook.common.config.SecurityConfig;
 import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.security.JwtUtil;
@@ -34,6 +37,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -53,7 +57,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** OWNER has one crop cycle with one return. OTHER must not reach either. */
 @WebMvcTest({CropReturnController.class, CultivationReportController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, FarmerAccessService.class,
-        CropReturnService.class, CropCycleTotalsService.class, CultivationReportService.class})
+        CropReturnService.class, CropCycleTotalsService.class, CultivationReportService.class,
+        CropNameService.class})
 class CropReturnApiTest {
 
     private static final UUID OWNER = UUID.randomUUID();
@@ -115,6 +120,31 @@ class CropReturnApiTest {
         assertThat(cycle.getTotalProduction()).isEqualByComparingTo("20");
         assertThat(cycle.getTotalInvestment()).isEqualByComparingTo("300");
         assertThat(cycle.getRemainingInvestment()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void theLocalCropNameFollowsTheLanguageOfTheRequest() throws Exception {
+        State telangana = new State();
+        telangana.setStateCode("36");
+        cycle.getParcel().setState(telangana);
+        cycle.getCrop().setVernacularNames(Map.of("tg", local("వరి"), "hi", local("चावल")));
+        when(returnRepository.findForFarmer(any(), any(), any())).thenReturn(List.of(entry));
+
+        for (String[] expected : new String[][]{{null, "వరి"}, {"en", "వరి"}, {"te", "వరి"}, {"hi", "चावल"}}) {
+            var list = get("/api/crop-returns/financial-year/2026")
+                    .header("Authorization", "Bearer " + jwtUtil.generateToken(OWNER.toString(), Set.of("FARMER"), 5));
+            if (expected[0] != null) list.header("Accept-Language", expected[0]);
+            mockMvc.perform(list)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.response[0].cropName").value("Rice"))
+                    .andExpect(jsonPath("$.response[0].cropDisplayName").value(expected[1]));
+        }
+    }
+
+    private VernacularName local(String name) {
+        VernacularName entry = new VernacularName();
+        entry.setNameLocal(name);
+        return entry;
     }
 
     @Test

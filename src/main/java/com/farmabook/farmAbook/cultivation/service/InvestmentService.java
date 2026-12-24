@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.cultivation.service;
 
+import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
 import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.cultivation.dto.InvestmentCreateRequestDTO;
@@ -37,6 +38,7 @@ public class InvestmentService {
     @Autowired private WorkerRepository workerRepository;
     @Autowired private ParcelCropCycleRepository parcelCropCycleRepository;
     @Autowired private CropCycleTotalsService cropCycleTotalsService;
+    @Autowired private CropNameService cropNameService;
 
     // ---- Create investment without workers ----
     @Transactional
@@ -263,8 +265,7 @@ public class InvestmentService {
         if (cycle != null) {
             dto.setCycleId(cycle.getCycleId());
             dto.setCropName(cycle.getCrop().getCropName());
-            String stateCode = cycle.getParcel().getState() != null ? cycle.getParcel().getState().getStateCode() : null;
-            dto.setCropDisplayName(stateCode != null ? cycle.getCrop().getVernacularName(stateCode) : cycle.getCrop().getCropName());
+            dto.setCropDisplayName(cropNameService.displayName(cycle.getCrop(), cycle.getParcel().getState()));
             dto.setYear(cycle.getYear());
             dto.setSeason(cycle.getSeason());
         }
