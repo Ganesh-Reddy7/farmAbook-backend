@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.identity.service;
 
+import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
 import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
@@ -59,6 +60,23 @@ class UserServiceTest {
 
         verify(userRepository, never()).save(any());
         verify(userRoleRepository, never()).save(any());
+    }
+
+    @Test
+    void createUserRejectsTakenPhoneOrEmailWithoutSaving() {
+        SignupRequestDTO dto = signupRequest(null);
+
+        when(userRepository.existsByEmail(dto.getEmail())).thenReturn(true);
+        assertThatThrownBy(() -> userService.createUser(dto))
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessage("This email is already registered");
+
+        when(userRepository.existsByPhone(dto.getPhone())).thenReturn(true);
+        assertThatThrownBy(() -> userService.createUser(dto))
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessage("This mobile number is already registered");
+
+        verify(userRepository, never()).save(any());
     }
 
     @Test

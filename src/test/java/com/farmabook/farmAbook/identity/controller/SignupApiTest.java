@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.identity.controller;
 
 import com.farmabook.farmAbook.common.config.SecurityConfig;
+import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
 import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.identity.dto.SignupResponseDTO;
@@ -70,6 +71,16 @@ class SignupApiTest {
         mockMvc.perform(register("longer-1"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.result").value(true));
+    }
+
+    @Test
+    void registerSaysWhenThePhoneIsTaken() throws Exception {
+        when(userService.createUser(any()))
+                .thenThrow(new DuplicateResourceException("This mobile number is already registered"));
+        mockMvc.perform(register("longer-1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.result").value(false))
+                .andExpect(jsonPath("$.message").value("This mobile number is already registered"));
     }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder register(String password) {

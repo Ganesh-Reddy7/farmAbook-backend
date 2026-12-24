@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.identity.service;
 
 import com.farmabook.farmAbook.common.exception.AccountDisabledException;
 import com.farmabook.farmAbook.common.exception.BadCredentialsException;
+import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
 import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.farmer.service.FarmerService;
@@ -94,10 +95,10 @@ public class UserService {
         }
 
         if (userRepository.existsByPhone(dto.getPhone())) {
-            throw new RuntimeException("Phone number already registered: " + dto.getPhone());
+            throw new DuplicateResourceException("This mobile number is already registered");
         }
         if (userRepository.existsByEmail(dto.getEmail())) {
-            throw new RuntimeException("Email already registered: " + dto.getEmail());
+            throw new DuplicateResourceException("This email is already registered");
         }
 
         User user = new User();

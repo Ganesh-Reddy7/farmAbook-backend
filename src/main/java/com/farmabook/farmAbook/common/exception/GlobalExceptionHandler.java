@@ -67,6 +67,11 @@ public class GlobalExceptionHandler {
         return ApiResponseUtil.error(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",ex.getMessage());
     }
 
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDuplicateResource(DuplicateResourceException ex) {
+        return ApiResponseUtil.error(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
     @ExceptionHandler(ProfileIncompleteException.class)
     public ResponseEntity<ApiResponse<Void>> handleIncompleteProfile(ProfileIncompleteException ex) {
         return ApiResponseUtil.error(HttpStatus.FORBIDDEN, "PROFILE_INCOMPLETE", ex.getMessage());
