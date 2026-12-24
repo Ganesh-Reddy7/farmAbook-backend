@@ -11,5 +11,7 @@ import java.util.UUID;
 @Repository
 public interface FarmerRepository extends JpaRepository<Farmer, Long> {
     Optional<Farmer> findByUser_UserId(UUID userId);
+    boolean existsByAadhaarNumberAndIdNot(String aadhaarNumber, Long id);
+
     // You can add custom queries later if needed
 }

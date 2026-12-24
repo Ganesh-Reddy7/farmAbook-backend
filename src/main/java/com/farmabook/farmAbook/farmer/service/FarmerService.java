@@ -1,5 +1,8 @@
 package com.farmabook.farmAbook.farmer.service;
 
+import com.farmabook.farmAbook.farmer.dto.FarmerProfileDTO;
+import com.farmabook.farmAbook.farmer.dto.FarmerDetailsUpdateDTO;
+import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
 import com.farmabook.farmAbook.catalog.location.entity.Village;
 import com.farmabook.farmAbook.catalog.location.repository.VillageRepository;
 import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
@@ -87,6 +90,65 @@ public class FarmerService {
 
         Farmer saved = farmerRepository.save(farmer);
         return mapToDTO(saved);
+    }
+
+    private Farmer requireFarmer(UUID userId) {
+        return farmerRepository.findByUser_UserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public FarmerProfileDTO getMyProfile(UUID userId) {
+        return mapToProfile(requireFarmer(userId));
+    }
+
+    // Unlike completePersonalDetails, keeps every field that is left out
+    @Transactional
+    public FarmerProfileDTO updateMyProfile(UUID userId, FarmerDetailsUpdateDTO dto) {
+        Farmer farmer = requireFarmer(userId);
+
+        if (dto.getAadhaarNumber() != null) {
+            if (farmerRepository.existsByAadhaarNumberAndIdNot(dto.getAadhaarNumber(), farmer.getId())) {
+                throw new DuplicateResourceException("This Aadhaar number is already registered");
+            }
+            farmer.setAadhaarNumber(dto.getAadhaarNumber());
+        }
+        if (dto.getDateOfBirth() != null) farmer.setDateOfBirth(dto.getDateOfBirth());
+        if (dto.getGender() != null) farmer.setGender(dto.getGender());
+        if (dto.getFarmSizeInAcres() != null) farmer.setFarmSizeAcres(dto.getFarmSizeInAcres());
+        if (dto.getPincode() != null) farmer.setPincode(dto.getPincode());
+        if (dto.getVillageId() != null) {
+            applyLocationHierarchy(farmer, villageRepository.findById(dto.getVillageId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Village not found")));
+        }
+        profileCalculator.applyCompletionStatus(farmer);
+        return mapToProfile(farmerRepository.save(farmer));
+    }
+
+    private FarmerProfileDTO mapToProfile(Farmer farmer) {
+        FarmerProfileDTO dto = new FarmerProfileDTO();
+        dto.setFarmerId(farmer.getFarmerId());
+        dto.setName(farmer.getName());
+        dto.setDateOfBirth(farmer.getDateOfBirth());
+        dto.setGender(farmer.getGender());
+        dto.setMaskedAadhaar(maskAadhaar(farmer.getAadhaarNumber()));
+        dto.setFarmSizeAcres(farmer.getFarmSizeAcres());
+        dto.setPincode(farmer.getPincode());
+        if (farmer.getVillage() != null) {
+            dto.setVillageId(farmer.getVillage().getId());
+            dto.setVillageName(farmer.getVillage().getNameEn());
+        }
+        if (farmer.getSubDistrict() != null) dto.setSubDistrictName(farmer.getSubDistrict().getNameEn());
+        if (farmer.getDistrict() != null) dto.setDistrictName(farmer.getDistrict().getNameEn());
+        if (farmer.getState() != null) dto.setStateName(farmer.getState().getNameEn());
+        dto.setProfileSetupPercentage(farmer.getProfileSetupPercentage());
+        dto.setProfileComplete(farmer.getIsProfileComplete());
+        return dto;
+    }
+
+    private String maskAadhaar(String number) {
+        if (number == null || number.length() < 4) return null;
+        return "XXXX XXXX " + number.substring(number.length() - 4);
     }
 
     private void applyLocationHierarchy(Farmer farmer, Village village) {

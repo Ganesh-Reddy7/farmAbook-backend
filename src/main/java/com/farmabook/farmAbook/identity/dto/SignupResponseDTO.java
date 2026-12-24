@@ -4,6 +4,7 @@ import com.farmabook.farmAbook.identity.enums.OnboardingStatus;
 
 import lombok.Data;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -19,4 +20,5 @@ public class SignupResponseDTO {
     private Long legacyFarmerId; // set at login only; for legacy endpoints that still take a Long farmerId
     private Boolean isPhoneVerified;
     private Boolean isEmailVerified;
+    private LocalDateTime createdAt;
 }

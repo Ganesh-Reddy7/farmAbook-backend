@@ -1,5 +1,7 @@
 package com.farmabook.farmAbook.identity.controller;
 
+import com.farmabook.farmAbook.identity.dto.AccountUpdateDTO;
+import com.farmabook.farmAbook.identity.dto.PasswordChangeDTO;
 import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
@@ -77,6 +79,26 @@ public class UserController {
                 "Users fetched successfully",
                 users
         );
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<SignupResponseDTO>> getMyAccount(@AuthenticationPrincipal UUID userId) {
+        return ApiResponseUtil.success("Account fetched successfully", userService.getMyAccount(userId));
+    }
+
+    @PatchMapping("/me")
+    public ResponseEntity<ApiResponse<SignupResponseDTO>> updateMyAccount(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid AccountUpdateDTO request) {
+        return ApiResponseUtil.success("Account updated successfully", userService.updateMyAccount(userId, request));
+    }
+
+    @PostMapping("/me/password")
+    public ResponseEntity<ApiResponse<Void>> changeMyPassword(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid PasswordChangeDTO request) {
+        userService.changePassword(userId, request);
+        return ApiResponseUtil.success("Password changed successfully", null);
     }
 
     // Get user by ID

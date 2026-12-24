@@ -1,5 +1,7 @@
 package com.farmabook.farmAbook.farmer.controller;
 
+import com.farmabook.farmAbook.farmer.dto.FarmerDetailsUpdateDTO;
+import com.farmabook.farmAbook.farmer.dto.FarmerProfileDTO;
 import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.farmer.dto.FarmerDTO;
@@ -35,6 +37,19 @@ public class FarmerController {
     @GetMapping
     public ResponseEntity<List<FarmerDTO>> getAllFarmers() {
         return ResponseEntity.ok(farmerService.getAllFarmers());
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<FarmerProfileDTO>> getMyProfile(@AuthenticationPrincipal UUID userId) {
+        return ApiResponseUtil.success("Farmer details fetched successfully", farmerService.getMyProfile(userId));
+    }
+
+    @PatchMapping("/me")
+    public ResponseEntity<ApiResponse<FarmerProfileDTO>> updateMyProfile(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody @Valid FarmerDetailsUpdateDTO dto) {
+        return ApiResponseUtil.success("Farmer details updated successfully",
+                farmerService.updateMyProfile(userId, dto));
     }
 
     @GetMapping("/{id}")

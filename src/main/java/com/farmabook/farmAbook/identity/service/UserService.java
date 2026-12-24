@@ -1,5 +1,8 @@
 package com.farmabook.farmAbook.identity.service;
 
+import com.farmabook.farmAbook.identity.dto.PasswordChangeDTO;
+import com.farmabook.farmAbook.identity.dto.AccountUpdateDTO;
+import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.exception.AccountDisabledException;
 import com.farmabook.farmAbook.common.exception.BadCredentialsException;
 import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
@@ -74,6 +77,7 @@ public class UserService {
 
         dto.setIsPhoneVerified(user.getIsPhoneVerified());
         dto.setIsEmailVerified(user.getIsEmailVerified());
+        dto.setCreatedAt(user.getCreatedAt());
         return dto;
     }
 
@@ -178,6 +182,55 @@ public class UserService {
                 .ifPresent(farmer -> userDTO.setLegacyFarmerId(farmer.getId()));
 
         return new AuthResponse(token, userDTO, profileStatus);
+    }
+
+    private User requireUser(UUID userId) {
+        return userRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    @Transactional
+    public SignupResponseDTO getMyAccount(UUID userId) {
+        return mapToDTO(requireUser(userId));
+    }
+
+    @Transactional
+    public SignupResponseDTO updateMyAccount(UUID userId, AccountUpdateDTO dto) {
+        User user = requireUser(userId);
+        String name = dto.getUsername().trim();
+        String email = dto.getEmail().trim();
+
+        if (!email.equals(user.getEmail())) {
+            // Changing only upper and lower case finds the user's own row, which is fine
+            boolean taken = userRepository.findByEmail(email)
+                    .filter(other -> !other.getUserId().equals(userId))
+                    .isPresent();
+            if (taken) {
+                throw new DuplicateResourceException("This email is already registered");
+            }
+            user.setEmail(email);
+            user.setIsEmailVerified(false);
+        }
+        user.setUsername(name);
+        // The farmer has a copy of the name
+        farmerRepository.findByUser_UserId(userId).ifPresent(farmer -> farmer.setName(name));
+        return mapToDTO(user);
+    }
+
+    // Wrong passwords count towards the same lock as failed logins
+    @Transactional
+    public void changePassword(UUID userId, PasswordChangeDTO dto) {
+        User user = requireUser(userId);
+        loginAttemptService.checkNotLocked(user.getPhone());
+        if (!passwordEncoder.matches(dto.getCurrentPassword(), user.getPassword())) {
+            loginAttemptService.recordFailure(user.getPhone());
+            throw new BadCredentialsException("Current password is wrong");
+        }
+        if (dto.getNewPassword().equals(dto.getCurrentPassword())) {
+            throw new DuplicateResourceException("Please choose a password you are not using now");
+        }
+        loginAttemptService.recordSuccess(user.getPhone());
+        user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
     }
 
     public List<SignupResponseDTO> getAllUsers() {
