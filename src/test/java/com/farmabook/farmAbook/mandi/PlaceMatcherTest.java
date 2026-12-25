@@ -16,14 +16,15 @@ class PlaceMatcherTest {
     private final UUID id = UUID.randomUUID();
 
     @ParameterizedTest
-    @CsvSource({"Chattisgarh,Chhattisgarh", "NCT of Delhi,Delhi", "Jammu and Kashmir,Jammu And Kashmir",
+    @CsvSource({"Chattisgarh,Chhattisgarh", "NCT of Delhi,Delhi", "Keralam,Kerala", "Jammu and Kashmir,Jammu And Kashmir",
             "Uttrakhand,Uttarakhand", "Andaman and Nicobar,Andaman And Nicobar Islands"})
     void findsStatesByTheNamesOfTheFeed(String feed, String ours) {
         assertThat(PlaceMatcher.findState(feed, Map.of(PlaceMatcher.normalize(ours), id))).contains(id);
     }
 
     @ParameterizedTest
-    @CsvSource({"Rangareddy,Ranga Reddy", "Jangaon,Jangoan", "Warangal,Warangal"})
+    @CsvSource({"Rangareddy,Ranga Reddy", "Jangaon,Jangoan", "Warangal,Warangal", "Kozhikode(Calicut),Kozhikode",
+            "Hissar,Hisar", "Khiri (Lakhimpur),Kheri", "Medinipur(E),Purba Medinipur"})
     void findsDistrictsWithSmallDifferences(String feed, String ours) {
         assertThat(PlaceMatcher.findDistrict(feed, Map.of(PlaceMatcher.normalize(ours), id))).contains(id);
     }

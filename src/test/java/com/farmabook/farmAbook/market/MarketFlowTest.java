@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * The whole way of an order over HTTP: two farmers, one buyer and an admin.
  * Needs Postgres with db/2026-12-25-e-market.sql applied. Everything is rolled back.
  */
-@SpringBootTest(properties = "market.payment.upi-id=market@test")
+@SpringBootTest(properties = {"market.payment.upi-id=market@test", "mandi.feed.api-key="})
 @AutoConfigureMockMvc
 @Transactional
 class MarketFlowTest {

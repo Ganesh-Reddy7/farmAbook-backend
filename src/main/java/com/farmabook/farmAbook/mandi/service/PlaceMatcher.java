@@ -12,6 +12,7 @@ public final class PlaceMatcher {
     /** Spellings that are too different to compare. */
     private static final Map<String, String> STATES = Map.of(
             "chattisgarh", "chhattisgarh",
+            "keralam", "kerala",
             "nctofdelhi", "delhi",
             "orissa", "odisha",
             "pondicherry", "puducherry",
@@ -19,6 +20,28 @@ public final class PlaceMatcher {
             "andamannicobar", "andamannicobarislands",
             "dadranagarhaveli", "dadranagarhavelidamandiu",
             "damandiu", "dadranagarhavelidamandiu");
+
+    private static final Map<String, String> DISTRICTS = Map.ofEntries(
+            Map.entry("anupur", "anuppur"),
+            Map.entry("badaun", "budaun"),
+            Map.entry("chengalpet", "chengalpattu"),
+            Map.entry("drbrakonaseema", "drbrambedkarkonaseema"),
+            Map.entry("eastchamparanmotihari", "purbichamparan"),
+            Map.entry("hissar", "hisar"),
+            Map.entry("kanker", "uttarbastarkanker"),
+            Map.entry("kannuj", "kannauj"),
+            Map.entry("kanpur", "kanpurnagar"),
+            Map.entry("khandwa", "khandwaeastnimar"),
+            Map.entry("khargone", "khargonewestnimar"),
+            Map.entry("khiri", "kheri"),
+            Map.entry("lakhimpur", "kheri"),
+            Map.entry("medinipure", "purbamedinipur"),
+            Map.entry("medinipurw", "paschimmedinipur"),
+            Map.entry("mewat", "nuh"),
+            Map.entry("narsinghpur", "narsimhapur"),
+            Map.entry("niwadi", "niwari"),
+            Map.entry("spsrnellore", "sripottisriramulunellore"),
+            Map.entry("westchamparan", "pashchimchamparan"));
 
     private PlaceMatcher() {
     }
@@ -29,11 +52,18 @@ public final class PlaceMatcher {
         return Optional.ofNullable(ids.get(STATES.getOrDefault(key, key)));
     }
 
-    /** The same name, or the only one that differs in at most two letters. */
+    /**
+     * The same name, a known other spelling, the name without what is in brackets, or the only one that differs in
+     * at most two letters.
+     */
     public static Optional<UUID> findDistrict(String name, Map<String, UUID> ids) {
         String key = normalize(name);
-        if (ids.containsKey(key)) {
-            return Optional.of(ids.get(key));
+        String withoutBrackets = normalize(name.replaceAll("\\(.*", ""));
+        for (String candidate : List.of(key, DISTRICTS.getOrDefault(key, key), withoutBrackets,
+                DISTRICTS.getOrDefault(withoutBrackets, withoutBrackets))) {
+            if (ids.containsKey(candidate)) {
+                return Optional.of(ids.get(candidate));
+            }
         }
         if (key.length() < 7) {
             return Optional.empty();

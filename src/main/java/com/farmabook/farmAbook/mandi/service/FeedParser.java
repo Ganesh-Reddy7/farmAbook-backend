@@ -15,6 +15,8 @@ import java.util.Optional;
 public class FeedParser {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    /** Half a rupee per kilo. Some markets fill in 0.01, or the price of a kilo or a bunch. */
+    private static final BigDecimal LOWEST_POSSIBLE = new BigDecimal("50");
     private static final BigDecimal HIGHEST_POSSIBLE = new BigDecimal("9999999999");
 
     public Optional<FeedPrice> parse(JsonNode row) {
@@ -52,6 +54,6 @@ public class FeedParser {
             return null;
         }
         BigDecimal price = new BigDecimal(text.replace(",", "")).setScale(2, RoundingMode.HALF_UP);
-        return price.signum() > 0 && price.compareTo(HIGHEST_POSSIBLE) < 0 ? price : null;
+        return price.compareTo(LOWEST_POSSIBLE) >= 0 && price.compareTo(HIGHEST_POSSIBLE) < 0 ? price : null;
     }
 }

@@ -41,6 +41,7 @@ class FeedParserTest {
     @Test
     void leavesOutRowsWithoutAPrice() throws Exception {
         assertThat(parse("\"min_price\":\"1\",\"max_price\":\"2\",\"modal_price\":\"0\"")).isEmpty();
+        assertThat(parse("\"min_price\":0.01,\"max_price\":0.01,\"modal_price\":0.01")).as("filled in only").isEmpty();
         assertThat(parse("\"min_price\":\"x\",\"max_price\":\"2\",\"modal_price\":\"5\"")).isEmpty();
     }
 }

@@ -1,4 +1,9 @@
 spring:
+  config:
+    # Keys of this computer, see CLAUDE.md. Found from the project folder and from target/.
+    import:
+      - optional:file:./local.properties
+      - optional:file:../local.properties
   datasource:
     url: jdbc:postgresql://localhost:5432/farmabook
     username: ganesh
