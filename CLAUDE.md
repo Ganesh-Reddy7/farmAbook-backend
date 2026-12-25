@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests` and `MarketFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest` and `MandiFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -28,6 +28,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `cultivation` | Crop cycles, investments, workers, crop returns, profit reports |
 | `catalog` | Reference data: `location`, `crop` |
 | `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
+| `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
 | `loan`, `tractor`, `ai` | One feature each |
 | `legacy` | Old crops, returns and reports. Do not extend; to be retired |
 
@@ -50,6 +51,11 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Ordering takes the quantity off the listing at once; declined, cancelled and expired items put it back.
 - Payment is manual: buyers pay to `MARKET_UPI_ID`, an admin confirms, and payouts are marked as paid by an admin.
 - Refuse a step with `BusinessRuleException` (409). Its message is translated in the app (`api_error_text.dart`), so change both together.
+
+## Mandi
+
+- `MandiImportJob` loads the AGMARKNET prices of the day from data.gov.in. Needs `DATA_GOV_API_KEY`; never log the address, it contains the key. The feed has only the current day, so the history grows from the first import.
+- Give a `mandi_commodities` row a `crop_id` only when its price is for the crop as farmers sell it (not milled rice, dal or dry chilli): the E-Market suggests prices from it through `PriceReference`.
 
 ## Architecture
 
