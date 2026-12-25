@@ -21,3 +21,11 @@ market:
     # UPI account that buyers pay to. Orders cannot be paid while it is empty.
     upi-id: ${MARKET_UPI_ID:}
     payee-name: ${MARKET_PAYEE_NAME:FarmAbook}
+
+mandi:
+  feed:
+    # Current daily prices of the mandis (AGMARKNET). Prices are not updated without a key,
+    # which is free after signing up at data.gov.in.
+    url: https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070
+    api-key: ${DATA_GOV_API_KEY:}
+    every: PT2H
