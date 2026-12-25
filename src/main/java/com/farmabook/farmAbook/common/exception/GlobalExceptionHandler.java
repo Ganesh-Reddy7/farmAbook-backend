@@ -5,6 +5,9 @@ import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -69,6 +72,18 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ApiResponse<Void>> handleDuplicateResource(DuplicateResourceException ex) {
+        return ApiResponseUtil.error(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
+    /** Values that cannot be read, such as text where a number belongs. */
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class})
+    public ResponseEntity<ApiResponse<Void>> handleUnreadable(Exception ex) {
+        return ApiResponseUtil.error(HttpStatus.BAD_REQUEST, "Invalid request", null);
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBusinessRule(BusinessRuleException ex) {
         return ApiResponseUtil.error(HttpStatus.CONFLICT, ex.getMessage(), null);
     }
 

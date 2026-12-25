@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests` needs Postgres running; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests` and `MarketFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -27,6 +27,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `land` | Parcels, area conversion |
 | `cultivation` | Crop cycles, investments, workers, crop returns, profit reports |
 | `catalog` | Reference data: `location`, `crop` |
+| `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
 | `loan`, `tractor`, `ai` | One feature each |
 | `legacy` | Old crops, returns and reports. Do not extend; to be retired |
 
@@ -41,6 +42,14 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Older style: the `legacy`, `loan` and `tractor` modules (Long IDs, client-sent `farmerId`).
 - `Crop` is legacy; `CropMetaData` maps to table `crops`. New work uses `ParcelCropCycle`, `CropReturn` (not `ReturnEntry`) and `CultivationReportService` (not `ReportService`).
 - The financial year is April to March. Use `FinancialYear`; do not hardcode the dates. The `legacy` module still uses May.
+
+## E-Market
+
+- Quantities are in quintals, prices in rupees per quintal.
+- `OrderPlacementService` creates orders, `OrderFlowService` moves them. Every step locks the order row first and checks its status; keep it that way. Lock listings only through `MarketListingRepository.lockAll`.
+- Ordering takes the quantity off the listing at once; declined, cancelled and expired items put it back.
+- Payment is manual: buyers pay to `MARKET_UPI_ID`, an admin confirms, and payouts are marked as paid by an admin.
+- Refuse a step with `BusinessRuleException` (409). Its message is translated in the app (`api_error_text.dart`), so change both together.
 
 ## Architecture
 
@@ -91,7 +100,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Expose UUIDs in new endpoints, never Long IDs. `legacyFarmerId` in the login response is a temporary exception for legacy endpoints.
 - Return `ApiResponse<T>` through `ApiResponseUtil` in new endpoints.
 - Put `@Valid` on every `@RequestBody`.
-- Throw `ResourceNotFoundException` for missing data; a plain `RuntimeException` returns 500.
+- Throw `ResourceNotFoundException` for missing data and `BusinessRuleException` for a step that is not possible now; a plain `RuntimeException` returns 500.
 - Use `BigDecimal` for new money fields and soft delete via `isActive`.
 - Maintain backward compatibility.
 - Handle HTTP status codes consistently.
