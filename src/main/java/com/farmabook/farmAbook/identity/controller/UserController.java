@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -79,6 +80,7 @@ public class UserController {
 
     // Get all users
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<List<SignupResponseDTO>>> getAllUsers() {
         List<SignupResponseDTO> users = userService.getAllUsers();
 
@@ -140,6 +142,7 @@ public class UserController {
 
     // Get user by ID
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or #id == authentication.principal")
     public ResponseEntity<ApiResponse<SignupResponseDTO>> getUserById(@PathVariable UUID id) {
         SignupResponseDTO user = userService.getUserById(id);
 
@@ -166,6 +169,7 @@ public class UserController {
 
     // Delete user
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<String>> deleteUser(@PathVariable UUID id) {
         userService.deleteUser(id);
 

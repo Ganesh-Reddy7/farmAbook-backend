@@ -5,7 +5,7 @@ import com.farmabook.farmAbook.cultivation.dto.YearlyInvestmentSummaryDTO;
 import com.farmabook.farmAbook.cultivation.entity.Investment;
 import com.farmabook.farmAbook.cultivation.repository.InvestmentRepository;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
-import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.legacy.dto.ReturnEntryDTO;
 import com.farmabook.farmAbook.legacy.entity.Crop;
 import com.farmabook.farmAbook.legacy.entity.ReturnEntry;
@@ -21,6 +21,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.Collections;
 
@@ -35,7 +36,7 @@ public class ReturnEntryService {
     private InvestmentRepository investmentRepository;
 
     @Autowired
-    private FarmerRepository farmerRepository;
+    private FarmerAccessService farmerAccess;
 
     @Autowired
     private CropRepository cropRepository;
@@ -63,7 +64,9 @@ public class ReturnEntryService {
     }
 
     // --- Create return linked to farmer & optional crop ---
-    public ReturnEntryDTO createReturn(ReturnEntryDTO dto) {
+    public ReturnEntryDTO createReturn(UUID userId, ReturnEntryDTO dto) {
+        // Farmer is mandatory
+        Farmer farmer = farmerAccess.requireOwnFarmer(userId, dto.getFarmerId());
         ReturnEntry entry = new ReturnEntry();
         entry.setAmount(dto.getAmount());
         entry.setDescription(dto.getDescription());
@@ -76,17 +79,11 @@ public class ReturnEntryService {
             entry.setDate(LocalDate.now());
         }
 
-        // Farmer is mandatory
-        Farmer farmer = farmerRepository.findById(dto.getFarmerId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Farmer not found with id " + dto.getFarmerId()));
         entry.setFarmer(farmer);
 
         // Crop is optional
         if (dto.getCropId() != null) {
-            Crop crop = cropRepository.findById(dto.getCropId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Crop not found with id " + dto.getCropId()));
+            Crop crop = requireOwnCrop(userId, dto.getCropId());
 
             entry.setCrop(crop);
 
@@ -101,10 +98,6 @@ public class ReturnEntryService {
                             + (dto.getQuantity() != null ? dto.getQuantity() : 0.0);
             crop.setTotalProduction(newTotalProduction);
 
-            // 🔥 Debug print
-            System.out.println("Crop " + crop.getId() + " updated: " +
-                    "totalReturns=" + newTotalReturns +
-                    ", totalProduction=" + newTotalProduction);
         }
         ReturnEntry saved = returnEntryRepository.save(entry);
 
@@ -132,37 +125,57 @@ public class ReturnEntryService {
 
 
 
-    // --- Get all ---
-    public List<ReturnEntryDTO> getAllReturns() {
-        return returnEntryRepository.findAll().stream()
+    // --- Get all of the logged-in farmer ---
+    public List<ReturnEntryDTO> getAllReturns(UUID userId) {
+        return returnEntryRepository.findByFarmerId(farmerAccess.requireFarmer(userId).getId()).stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
     // --- Get by ID ---
-    public ReturnEntryDTO getReturnById(Long id) {
+    public ReturnEntryDTO getReturnById(UUID userId, Long id) {
+        return mapToDTO(requireOwnReturn(userId, id));
+    }
+
+    private ReturnEntry requireOwnReturn(UUID userId, Long id) {
         ReturnEntry entry = returnEntryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Return entry not found with id " + id));
-        return mapToDTO(entry);
+        // Old entries have only an investment
+        Farmer owner = entry.getFarmer() == null && entry.getInvestment() != null
+                ? entry.getInvestment().getFarmer() : entry.getFarmer();
+        requireOwner(userId, owner);
+        return entry;
+    }
+
+    private Crop requireOwnCrop(UUID userId, Long cropId) {
+        Crop crop = cropRepository.findById(cropId)
+                .orElseThrow(() -> new ResourceNotFoundException("Crop not found with id " + cropId));
+        requireOwner(userId, crop.getFarmer());
+        return crop;
+    }
+
+    private void requireOwner(UUID userId, Farmer owner) {
+        farmerAccess.requireOwnFarmer(userId, owner == null ? null : owner.getId());
     }
 
     // --- Delete ---
-    public void deleteReturn(Long id) {
-        if (!returnEntryRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Return entry not found with id " + id);
-        }
-        returnEntryRepository.deleteById(id);
+    public void deleteReturn(UUID userId, Long id) {
+        returnEntryRepository.delete(requireOwnReturn(userId, id));
     }
 
     // --- By investment ---
-    public List<ReturnEntryDTO> getReturnsByInvestment(Long investmentId) {
+    public List<ReturnEntryDTO> getReturnsByInvestment(UUID userId, Long investmentId) {
+        Investment investment = investmentRepository.findById(investmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Investment not found with id " + investmentId));
+        requireOwner(userId, investment.getFarmer());
         return returnEntryRepository.findByInvestmentId(investmentId).stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
     // --- By farmer ---
-    public List<ReturnEntryDTO> getReturnsByFarmerId(Long farmerId) {
+    public List<ReturnEntryDTO> getReturnsByFarmerId(UUID userId, Long farmerId) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         return returnEntryRepository.findByFarmerId(farmerId)
                 .stream().map(this::mapToDTO).collect(Collectors.toList());
     }
@@ -174,7 +187,8 @@ public class ReturnEntryService {
     }
 
     // --- Create return for farmer (auto-links to latest investment) ---
-    public ReturnEntryDTO createReturnForFarmer(Long farmerId, ReturnEntryDTO dto) {
+    public ReturnEntryDTO createReturnForFarmer(UUID userId, Long farmerId, ReturnEntryDTO dto) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         Investment latestInvestment = investmentRepository.findByFarmerId(farmerId)
                 .stream()
                 .max(Comparator.comparing(Investment::getDate))
@@ -198,9 +212,7 @@ public class ReturnEntryService {
 
         // Crop optional in this flow too
         if (dto.getCropId() != null) {
-            Crop crop = cropRepository.findById(dto.getCropId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Crop not found with id " + dto.getCropId()));
+            Crop crop = requireOwnCrop(userId, dto.getCropId());
 
             entry.setCrop(crop);
 
@@ -223,7 +235,8 @@ public class ReturnEntryService {
     }
 
     public List<ReturnEntryDTO> getReturnsByCropAndFarmerForFinancialYear(
-            Long cropId, Long farmerId, int year) {
+            UUID userId, Long cropId, Long farmerId, int year) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
 
         // Financial year from May (year) to April (year+1)
         LocalDate startDate = LocalDate.of(year, 5, 1);
@@ -236,7 +249,8 @@ public class ReturnEntryService {
                 .toList();
     }
 
-    public List<YearlyInvestmentSummaryDTO> getYearlyReturns(Long farmerId, int lastNYears) {
+    public List<YearlyInvestmentSummaryDTO> getYearlyReturns(UUID userId, Long farmerId, int lastNYears) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         List<YearlyInvestmentSummaryDTO> results = new ArrayList<>();
         int currentYear = LocalDate.now().getYear();
 

@@ -6,10 +6,12 @@ import com.farmabook.farmAbook.legacy.dto.YearlyReportDTO;
 import com.farmabook.farmAbook.legacy.service.ReportService;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/reports")
@@ -23,9 +25,9 @@ public class ReportController {
 
     // Flexible custom date range
     @PostMapping("/farmer")
-    public ResponseEntity<FarmerReportDTO> generateFarmerReport(@RequestBody ReportRequestDTO request) {
+    public ResponseEntity<FarmerReportDTO> generateFarmerReport(@AuthenticationPrincipal UUID userId, @RequestBody ReportRequestDTO request) {
         FarmerReportDTO report = reportService.generateFarmerReport(
-                request.getFarmerId(),
+                userId, request.getFarmerId(),
                 request.getStartDate(),
                 request.getEndDate(),
                 request.getPeriodLabel()
@@ -35,7 +37,7 @@ public class ReportController {
 
     // Predefined - Quarterly report
     @PostMapping("/farmer/quarterly")
-    public ResponseEntity<FarmerReportDTO> generateQuarterlyReport(@RequestParam Long farmerId,
+    public ResponseEntity<FarmerReportDTO> generateQuarterlyReport(@AuthenticationPrincipal UUID userId, @RequestParam Long farmerId,
                                                                    @RequestParam int year,
                                                                    @RequestParam int quarter) {
         LocalDate startDate;
@@ -62,24 +64,24 @@ public class ReportController {
                 throw new IllegalArgumentException("Quarter must be between 1 and 4");
         }
 
-        FarmerReportDTO report = reportService.generateFarmerReport(farmerId, startDate, endDate, "Q" + quarter + " " + year);
+        FarmerReportDTO report = reportService.generateFarmerReport(userId, farmerId, startDate, endDate, "Q" + quarter + " " + year);
         return ResponseEntity.ok(report);
     }
 
     // Predefined - Yearly report
     @PostMapping("/farmer/yearly")
-    public ResponseEntity<FarmerReportDTO> generateYearlyReport(@RequestParam Long farmerId,
+    public ResponseEntity<FarmerReportDTO> generateYearlyReport(@AuthenticationPrincipal UUID userId, @RequestParam Long farmerId,
                                                                 @RequestParam int year) {
         LocalDate startDate = LocalDate.of(year, 5, 1);
         LocalDate endDate = LocalDate.of(year+1, 4, 30);
 
-        FarmerReportDTO report = reportService.generateFarmerReport(farmerId, startDate, endDate, "Year " + year);
+        FarmerReportDTO report = reportService.generateFarmerReport(userId, farmerId, startDate, endDate, "Year " + year);
         return ResponseEntity.ok(report);
     }
 
     // Predefined - Seasonal report (example: Summer, Winter, etc.)
     @PostMapping("/farmer/seasonal")
-    public ResponseEntity<FarmerReportDTO> generateSeasonalReport(@RequestParam Long farmerId,
+    public ResponseEntity<FarmerReportDTO> generateSeasonalReport(@AuthenticationPrincipal UUID userId, @RequestParam Long farmerId,
                                                                   @RequestParam int year,
                                                                   @RequestParam String season) {
         LocalDate startDate;
@@ -110,17 +112,17 @@ public class ReportController {
                 throw new IllegalArgumentException("Invalid season. Use: summer, monsoon, autumn, winter");
         }
 
-        FarmerReportDTO report = reportService.generateFarmerReport(farmerId, startDate, endDate,
+        FarmerReportDTO report = reportService.generateFarmerReport(userId, farmerId, startDate, endDate,
                 season.substring(0, 1).toUpperCase() + season.substring(1) + " " + year);
         return ResponseEntity.ok(report);
     }
 
     @GetMapping("/farmer/{farmerId}/overview")
     public ResponseEntity<List<YearlyReportDTO>> getFarmerOverview(
-            @PathVariable Long farmerId,
+            @AuthenticationPrincipal UUID userId, @PathVariable Long farmerId,
             @RequestParam(defaultValue = "5") int lastYears) {
 
-        List<YearlyReportDTO> data = reportService.getFarmerLastNYearsReport(farmerId, lastYears);
+        List<YearlyReportDTO> data = reportService.getFarmerLastNYearsReport(userId, farmerId, lastYears);
         return ResponseEntity.ok(data);
     }
 }

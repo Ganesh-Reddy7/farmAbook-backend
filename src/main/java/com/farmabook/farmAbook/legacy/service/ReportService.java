@@ -3,6 +3,7 @@ package com.farmabook.farmAbook.legacy.service;
 import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.cultivation.entity.Investment;
 import com.farmabook.farmAbook.cultivation.repository.InvestmentRepository;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.legacy.dto.FarmerReportDTO;
 import com.farmabook.farmAbook.legacy.dto.YearlyReportDTO;
 import com.farmabook.farmAbook.legacy.entity.ReturnEntry;
@@ -11,6 +12,7 @@ import com.farmabook.farmAbook.legacy.repository.ReturnEntryRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.Collections;
 import java.time.LocalDate;
@@ -22,16 +24,20 @@ public class ReportService {
     private final InvestmentRepository investmentRepository;
     private final ReturnEntryRepository returnEntryRepository;
 
+    private final FarmerAccessService farmerAccess;
+
     public ReportService(InvestmentRepository investmentRepository,
-                         ReturnEntryRepository returnEntryRepository) {
+                         ReturnEntryRepository returnEntryRepository, FarmerAccessService farmerAccess) {
+        this.farmerAccess = farmerAccess;
         this.investmentRepository = investmentRepository;
         this.returnEntryRepository = returnEntryRepository;
     }
 
-    public FarmerReportDTO generateFarmerReport(Long farmerId,
+    public FarmerReportDTO generateFarmerReport(UUID userId, Long farmerId,
                                                 LocalDate startDate,
                                                 LocalDate endDate,
                                                 String periodLabel) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
 
         // Fetch investments within range
         List<Investment> investments = investmentRepository
@@ -68,7 +74,8 @@ public class ReportService {
         );
     }
 
-    public List<YearlyReportDTO> getFarmerLastNYearsReport(Long farmerId, int lastNYears) {
+    public List<YearlyReportDTO> getFarmerLastNYearsReport(UUID userId, Long farmerId, int lastNYears) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         if (lastNYears <= 0) lastNYears = 5;
 
         List<YearlyReportDTO> out = new ArrayList<>();

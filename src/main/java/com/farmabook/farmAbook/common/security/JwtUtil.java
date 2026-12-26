@@ -1,16 +1,38 @@
 package com.farmabook.farmAbook.common.security;
 
+import javax.crypto.spec.SecretKeySpec;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.*;
 
 @Component
 public class JwtUtil {
 
-    private final Key key = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+    private static final Logger log = LoggerFactory.getLogger(JwtUtil.class);
+    private static final int MIN_BYTES = 32; // HS256
+
+    private final Key key;
+
+    /** Without a secret every start makes a new key, which ends all logins but is never guessable. */
+    public JwtUtil(@Value("${jwt.secret:}") String secret) {
+        if (secret.isBlank()) {
+            log.warn("JWT_SECRET is not set. Everybody has to log in again after a restart.");
+            key = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+            return;
+        }
+        byte[] bytes = secret.trim().getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < MIN_BYTES) {
+            throw new IllegalStateException("JWT_SECRET must have at least " + MIN_BYTES + " characters");
+        }
+        key = new SecretKeySpec(bytes, SignatureAlgorithm.HS256.getJcaName());
+    }
 
     public String generateToken(String subject, Set<String> roles, long minutes) {
         return Jwts.builder()

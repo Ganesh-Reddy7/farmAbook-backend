@@ -11,6 +11,7 @@ import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.farmer.service.FarmerProfileCalculator;
 import com.farmabook.farmAbook.farmer.service.FarmerService;
 import com.farmabook.farmAbook.identity.controller.UserController;
@@ -59,7 +60,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** A user reads and changes their own account, password and farmer details. */
 @WebMvcTest({UserController.class, FarmerController.class})
 @Import({SecurityConfig.class, SecurityBeans.class, JwtAuthenticationFilter.class, JwtUtil.class,
-        UserService.class, UserPhotoService.class, FarmerService.class, FarmerProfileCalculator.class})
+        UserService.class, UserPhotoService.class, FarmerService.class, FarmerProfileCalculator.class,
+        FarmerAccessService.class})
 class MyProfileApiTest {
 
     private static final UUID ME = UUID.randomUUID();

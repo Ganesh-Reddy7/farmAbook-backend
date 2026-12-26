@@ -7,8 +7,10 @@ import com.farmabook.farmAbook.legacy.service.ReturnEntryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/returns")
@@ -21,61 +23,61 @@ public class ReturnEntryController {
     }
 
     @PostMapping
-    public ResponseEntity<ReturnEntryDTO> createReturn(@RequestBody ReturnEntryDTO dto) {
-        ReturnEntryDTO created = returnEntryService.createReturn(dto);
+    public ResponseEntity<ReturnEntryDTO> createReturn(@AuthenticationPrincipal UUID userId, @Valid @RequestBody ReturnEntryDTO dto) {
+        ReturnEntryDTO created = returnEntryService.createReturn(userId, dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @GetMapping("/farmer/{farmerId}/crop/{cropId}/returns")
     public List<ReturnEntryDTO> getReturnsByCropAndFarmerForYear(
-            @PathVariable Long farmerId,
+            @AuthenticationPrincipal UUID userId, @PathVariable Long farmerId,
             @PathVariable Long cropId,
             @RequestParam int year) {
 
-        return returnEntryService.getReturnsByCropAndFarmerForFinancialYear(cropId, farmerId, year);
+        return returnEntryService.getReturnsByCropAndFarmerForFinancialYear(userId, cropId, farmerId, year);
     }
 
 
     @GetMapping
-    public ResponseEntity<List<ReturnEntryDTO>> getAllReturns() {
-        return ResponseEntity.ok(returnEntryService.getAllReturns());
+    public ResponseEntity<List<ReturnEntryDTO>> getAllReturns(@AuthenticationPrincipal UUID userId) {
+        return ResponseEntity.ok(returnEntryService.getAllReturns(userId));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ReturnEntryDTO> getReturnById(@PathVariable Long id) {
-        return ResponseEntity.ok(returnEntryService.getReturnById(id));
+    public ResponseEntity<ReturnEntryDTO> getReturnById(@AuthenticationPrincipal UUID userId, @PathVariable Long id) {
+        return ResponseEntity.ok(returnEntryService.getReturnById(userId, id));
     }
 
     @GetMapping("/investment/{investmentId}")
-    public ResponseEntity<List<ReturnEntryDTO>> getReturnsByInvestment(@PathVariable Long investmentId) {
-        return ResponseEntity.ok(returnEntryService.getReturnsByInvestment(investmentId));
+    public ResponseEntity<List<ReturnEntryDTO>> getReturnsByInvestment(@AuthenticationPrincipal UUID userId, @PathVariable Long investmentId) {
+        return ResponseEntity.ok(returnEntryService.getReturnsByInvestment(userId, investmentId));
     }
 
     @GetMapping("/farmer/{farmerId}")
-    public ResponseEntity<List<ReturnEntryDTO>> getReturnsByFarmer(@PathVariable Long farmerId) {
-        return ResponseEntity.ok(returnEntryService.getReturnsByFarmerId(farmerId));
+    public ResponseEntity<List<ReturnEntryDTO>> getReturnsByFarmer(@AuthenticationPrincipal UUID userId, @PathVariable Long farmerId) {
+        return ResponseEntity.ok(returnEntryService.getReturnsByFarmerId(userId, farmerId));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteReturn(@PathVariable Long id) {
-        returnEntryService.deleteReturn(id);
+    public ResponseEntity<Void> deleteReturn(@AuthenticationPrincipal UUID userId, @PathVariable Long id) {
+        returnEntryService.deleteReturn(userId, id);
         return ResponseEntity.noContent().build();
     }
 
     // Create return for a farmer (investment auto-detected)
     @PostMapping("/farmer/{farmerId}")
     public ResponseEntity<ReturnEntryDTO> createReturnForFarmer(
-            @PathVariable Long farmerId,
+            @AuthenticationPrincipal UUID userId, @PathVariable Long farmerId,
             @Valid @RequestBody ReturnEntryDTO returnEntryDTO) {
-        ReturnEntryDTO created = returnEntryService.createReturnForFarmer(farmerId, returnEntryDTO);
+        ReturnEntryDTO created = returnEntryService.createReturnForFarmer(userId, farmerId, returnEntryDTO);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @GetMapping("/farmer/{farmerId}/returns/yearly")
     public List<YearlyInvestmentSummaryDTO> getYearlyReturns(
-            @PathVariable Long farmerId,
+            @AuthenticationPrincipal UUID userId, @PathVariable Long farmerId,
             @RequestParam(defaultValue = "5") int lastYears) {
 
-        return returnEntryService.getYearlyReturns(farmerId, lastYears);
+        return returnEntryService.getYearlyReturns(userId, farmerId, lastYears);
     }
 }

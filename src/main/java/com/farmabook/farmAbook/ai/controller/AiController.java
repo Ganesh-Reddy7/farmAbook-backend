@@ -4,6 +4,7 @@ import com.farmabook.farmAbook.ai.service.AiClientService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,7 +19,9 @@ public class AiController {
     @Autowired
     private AiClientService aiService;
 
+    /** For admins only, because the userId of the request is not checked. */
     @PostMapping("/chat")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> chat(@RequestBody Map<String, Object> payload) {
         // Extract data sent from UI
         Long userId = Long.valueOf(payload.get("userId").toString());

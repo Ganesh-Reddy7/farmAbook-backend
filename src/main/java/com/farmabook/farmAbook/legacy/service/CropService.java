@@ -1,10 +1,9 @@
 package com.farmabook.farmAbook.legacy.service;
 
-import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.cultivation.entity.Investment;
 import com.farmabook.farmAbook.cultivation.repository.InvestmentRepository;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
-import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
+import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.legacy.dto.CropDTO;
 import com.farmabook.farmAbook.legacy.dto.CropPerformanceDTO;
 import com.farmabook.farmAbook.legacy.dto.CropPerformanceReportDTO;
@@ -23,6 +22,7 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,7 +32,7 @@ public class CropService {
     private CropRepository cropRepository;
 
     @Autowired
-    private FarmerRepository farmerRepository;
+    private FarmerAccessService farmerAccess;
     @Autowired
     private  InvestmentRepository investmentRepository;
     @Autowired
@@ -40,9 +40,8 @@ public class CropService {
 
 
     // Add new crop
-    public CropDTO addCrop(CropDTO dto) {
-        Farmer farmer = farmerRepository.findById(dto.getFarmerId())
-                .orElseThrow(() -> new ResourceNotFoundException("Farmer not found"));
+    public CropDTO addCrop(UUID userId, CropDTO dto) {
+        Farmer farmer = farmerAccess.requireOwnFarmer(userId, dto.getFarmerId());
 
         Crop crop = new Crop();
         crop.setName(dto.getName());
@@ -68,7 +67,8 @@ public class CropService {
     }
 
     // Get all crops for a farmer
-    public List<CropDTO> getCropsByFarmer(Long farmerId) {
+    public List<CropDTO> getCropsByFarmer(UUID userId, Long farmerId) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         return cropRepository.findByFarmerId(farmerId)
                 .stream()
                 .map(this::mapToDTO)
@@ -76,14 +76,16 @@ public class CropService {
     }
 
     // Get crops by date range
-    public List<CropDTO> getCropsByFarmerAndDateRange(Long farmerId, LocalDate startDate, LocalDate endDate) {
+    public List<CropDTO> getCropsByFarmerAndDateRange(UUID userId, Long farmerId, LocalDate startDate, LocalDate endDate) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         return cropRepository.findByFarmerIdAndDateBetween(farmerId, startDate, endDate)
                 .stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
-    public List<CropReturnsDTO> getCropsWithReturnsForFinancialYear(Long farmerId, int year) {
+    public List<CropReturnsDTO> getCropsWithReturnsForFinancialYear(UUID userId, Long farmerId, int year) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         // financial year starts from May of `year` to April of `year+1`
         LocalDate startDate = LocalDate.of(year, 5, 1);   // May 1
         LocalDate endDate = LocalDate.of(year + 1, 4, 30); // April 30
@@ -121,7 +123,8 @@ public class CropService {
     }
 
     // Get crops for financial year (May → April)
-    public List<CropDTO> getCropsByFinancialYear(Long farmerId, int startYear) {
+    public List<CropDTO> getCropsByFinancialYear(UUID userId, Long farmerId, int startYear) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         LocalDate start = LocalDate.of(startYear, 5, 1);
         LocalDate end = LocalDate.of(startYear + 1, 4, 30);
         return cropRepository.findByFarmerIdAndDateBetween(farmerId, start, end)
@@ -130,7 +133,8 @@ public class CropService {
                 .collect(Collectors.toList());
     }
 
-    public List<CropDTO> getCropsDropdownByFinancialYear(Long farmerId, int startYear) {
+    public List<CropDTO> getCropsDropdownByFinancialYear(UUID userId, Long farmerId, int startYear) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         LocalDate start = LocalDate.of(startYear, 5, 1);
         LocalDate end = LocalDate.of(startYear + 1, 4, 30);
 
@@ -145,7 +149,8 @@ public class CropService {
                 .collect(Collectors.toList());
     }
 
-    public CropPerformanceReportDTO getCropPerformance(Long farmerId, Integer year) {
+    public CropPerformanceReportDTO getCropPerformance(UUID userId, Long farmerId, Integer year) {
+        farmerAccess.requireOwnFarmer(userId, farmerId);
         LocalDate start;
         LocalDate end;
 

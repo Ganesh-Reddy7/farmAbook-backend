@@ -107,6 +107,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 - Follow REST conventions used in this project.
 - Get the user from `@AuthenticationPrincipal UUID userId` and check ownership in the service.
+- Endpoints that still receive a Long `farmerId` check it with `FarmerAccessService.requireOwnFarmer`. Lists of all farmers or users and deleting them need `ADMIN`. `EndpointAccessTest` fails for an endpoint that looks at neither the user nor a role.
+- Logins are signed with `JWT_SECRET` (32 characters or more), from the environment or `local.properties`. Without it every restart logs everybody out.
 - Expose UUIDs in new endpoints, never Long IDs. `legacyFarmerId` in the login response is a temporary exception for legacy endpoints.
 - Return `ApiResponse<T>` through `ApiResponseUtil` in new endpoints.
 - Put `@Valid` on every `@RequestBody`.
@@ -129,8 +131,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 Remove each entry once it is fixed.
 
-- The JWT key is regenerated on restart; `jwt.secret` is unused.
-- Crop, return, report, farmer and user endpoints do not check ownership. `loan` and `tractor` endpoints do; use `FarmerAccessService` the same way for the rest.
+- `POST /api/ai/chat` passes the `userId` of the request to the AI service without checking it, so only `ADMIN` may call it. The app does not use it. Check the user before opening it to others.
 - `UserRepository` declares a UUID key, but `User`'s `@Id` is Long. Use `findByUserId`, not `findById`.
 
 ## Important Restrictions

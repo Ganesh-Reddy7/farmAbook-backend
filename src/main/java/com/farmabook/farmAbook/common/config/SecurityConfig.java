@@ -34,7 +34,6 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/users/login",
                                 "/api/users/register",
-                                "/api/farmers/updatePersonalDetails",
                                 "/api/locations/**",
                                 "/api/cropMetaData/**",
                                 "/v3/api-docs/**",

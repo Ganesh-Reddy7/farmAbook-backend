@@ -253,7 +253,7 @@ public class UserService {
     }
 
     public SignupResponseDTO getUserById(UUID id) {
-        return mapToDTO(findUserByUuid(id));
+        return mapToDTO(requireUser(id));
     }
 
     // Replaces old single-role update: now adds a role rather than overwriting
