@@ -11,6 +11,7 @@ import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.identity.dto.AuthResponse;
 import com.farmabook.farmAbook.identity.dto.LoginRequestDto;
 import com.farmabook.farmAbook.identity.dto.RoleAssignmentRequestDTO;
+import com.farmabook.farmAbook.identity.entity.Role;
 import com.farmabook.farmAbook.identity.dto.SignupRequestDTO;
 import com.farmabook.farmAbook.identity.dto.SignupResponseDTO;
 import com.farmabook.farmAbook.identity.dto.UserDTO;
@@ -68,8 +69,8 @@ public class UserController {
             @AuthenticationPrincipal UUID userId, // resolved from JWT — never trust a client-supplied id here
             @RequestBody @Valid RoleAssignmentRequestDTO request) {
 
-        if ("ADMIN".equalsIgnoreCase(request.getRoleType())) {
-            throw new AccessDeniedException("Cannot self-assign the ADMIN role");
+        if (Role.isStaff(request.getRoleType())) {
+            throw new AccessDeniedException("Cannot self-assign a staff role");
         }
 
         SignupResponseDTO result = userService.assignRoleToUser(userId, request.getRoleType());

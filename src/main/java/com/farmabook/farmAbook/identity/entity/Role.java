@@ -1,5 +1,7 @@
 package com.farmabook.farmAbook.identity.entity;
 
+import java.util.Locale;
+import java.util.Set;
 import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.UuidGenerator;
@@ -16,6 +18,13 @@ import java.util.UUID;
         }
 )
 public class Role {
+
+    /** Given by an administrator in the database. Nobody can choose them. */
+    public static final Set<String> STAFF = Set.of("ADMIN", "QUALITY_INSPECTOR");
+
+    public static boolean isStaff(String name) {
+        return name != null && STAFF.contains(name.toUpperCase(Locale.ROOT));
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

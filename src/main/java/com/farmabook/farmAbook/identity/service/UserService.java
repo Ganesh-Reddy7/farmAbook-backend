@@ -94,8 +94,8 @@ public class UserService {
                 : "FARMER";
 
         // Registration is public — checked before anything is saved
-        if ("ADMIN".equals(requestedRole)) {
-            throw new AccessDeniedException("Cannot register with the ADMIN role");
+        if (Role.isStaff(requestedRole)) {
+            throw new AccessDeniedException("Cannot register with a staff role");
         }
 
         if (userRepository.existsByPhone(dto.getPhone())) {

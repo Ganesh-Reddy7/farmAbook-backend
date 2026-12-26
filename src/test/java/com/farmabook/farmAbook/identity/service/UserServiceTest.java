@@ -51,7 +51,7 @@ class UserServiceTest {
     @InjectMocks private UserService userService;
 
     @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "admin", "Admin"})
+    @ValueSource(strings = {"ADMIN", "admin", "Admin", "QUALITY_INSPECTOR", "quality_inspector"})
     void createUserRejectsAdminRoleWithoutSaving(String roleType) {
         SignupRequestDTO dto = signupRequest(roleType);
 

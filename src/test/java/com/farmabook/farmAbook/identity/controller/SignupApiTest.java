@@ -45,7 +45,7 @@ class SignupApiTest {
         Role farmer = new Role();
         farmer.setRoleId(UUID.randomUUID());
         farmer.setName("FARMER");
-        when(roleRepository.findByNameNotOrderByIdAsc("ADMIN")).thenReturn(List.of(farmer));
+        when(roleRepository.findByNameNotInOrderByIdAsc(Role.STAFF)).thenReturn(List.of(farmer));
 
         mockMvc.perform(get("/api/roles"))
                 .andExpect(status().isOk())

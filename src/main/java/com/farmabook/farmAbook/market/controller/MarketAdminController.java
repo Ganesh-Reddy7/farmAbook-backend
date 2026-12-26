@@ -6,7 +6,7 @@ import com.farmabook.farmAbook.market.dto.AdminOverviewDTO;
 import com.farmabook.farmAbook.market.dto.DisputeDTO;
 import com.farmabook.farmAbook.market.dto.DisputeDecisionDTO;
 import com.farmabook.farmAbook.market.dto.InspectionResultDTO;
-import com.farmabook.farmAbook.market.dto.ListingDTO;
+import com.farmabook.farmAbook.market.dto.InspectionRequestDTO;
 import com.farmabook.farmAbook.market.dto.NoteDTO;
 import com.farmabook.farmAbook.market.dto.OrderDetailDTO;
 import com.farmabook.farmAbook.market.dto.OrderSummaryDTO;
@@ -23,6 +23,7 @@ import com.farmabook.farmAbook.market.service.OrderQueryService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -114,14 +115,16 @@ public class MarketAdminController {
     }
 
     @GetMapping("/inspections")
-    public ResponseEntity<ApiResponse<List<ListingDTO>>> getInspections() {
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUALITY_INSPECTOR')")
+    public ResponseEntity<ApiResponse<List<InspectionRequestDTO>>> getInspections() {
         return ApiResponseUtil.success("Inspections fetched successfully", adminService.getInspections());
     }
 
     @PostMapping("/inspections/{listingId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUALITY_INSPECTOR')")
     public ResponseEntity<ApiResponse<Void>> saveInspection(
-            @PathVariable UUID listingId, @RequestBody @Valid InspectionResultDTO dto) {
-        adminService.saveInspection(listingId, dto);
+            @AuthenticationPrincipal UUID userId, @PathVariable UUID listingId, @RequestBody @Valid InspectionResultDTO dto) {
+        adminService.saveInspection(userId, listingId, dto);
         return ApiResponseUtil.success("Inspection saved", null);
     }
 

@@ -10,7 +10,7 @@ import com.farmabook.farmAbook.market.dto.AdminOverviewDTO;
 import com.farmabook.farmAbook.market.dto.CropSalesDTO;
 import com.farmabook.farmAbook.market.dto.DisputeDTO;
 import com.farmabook.farmAbook.market.dto.InspectionResultDTO;
-import com.farmabook.farmAbook.market.dto.ListingDTO;
+import com.farmabook.farmAbook.market.dto.InspectionRequestDTO;
 import com.farmabook.farmAbook.market.dto.MonthSalesDTO;
 import com.farmabook.farmAbook.market.dto.PaymentDTO;
 import com.farmabook.farmAbook.market.dto.PayoutDTO;
@@ -166,15 +166,19 @@ public class MarketAdminService {
     }
 
     @Transactional(readOnly = true)
-    public List<ListingDTO> getInspections() {
-        return listingMapper.toDTOs(
-                listingRepository.findByInspectionStatusOrderByUpdatedAtAsc(InspectionStatus.REQUESTED, FIRST_50));
+    public List<InspectionRequestDTO> getInspections() {
+        return listingRepository.findByInspectionStatusOrderByUpdatedAtAsc(InspectionStatus.REQUESTED, FIRST_50)
+                .stream().map(l -> new InspectionRequestDTO(listingMapper.toDTO(l), l.getVillage().getNameEn(),
+                        profileService.phoneOf(l.getSeller()))).toList();
     }
 
     @Transactional
-    public void saveInspection(UUID listingId, InspectionResultDTO dto) {
+    public void saveInspection(UUID userId, UUID listingId, InspectionResultDTO dto) {
         MarketListing listing = listingRepository.lockAll(List.of(listingId)).stream().findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
+        if (listing.getSeller().getUserId().equals(userId)) {
+            throw new BusinessRuleException("You cannot inspect your own crop");
+        }
         if (listing.getInspectionStatus() != InspectionStatus.REQUESTED) {
             throw new BusinessRuleException("No inspection is requested for this listing");
         }

@@ -55,6 +55,7 @@ class MarketFlowTest {
     private UUID bala;
     private UUID buyer;
     private UUID admin;
+    private UUID inspector;
     private CropMetaData rice;
     private Village village;
     private UUID state;
@@ -277,8 +278,20 @@ class MarketFlowTest {
         assertThat(call(anil, "POST", "/listings/" + a + "/files", Map.of("kind", "INSPECTION_REPORT", "image", PICTURE))).isEqualTo(403);
         assertThat(call(anil, "POST", "/listings/" + a + "/files", Map.of("kind", "PHOTO", "image", "aGVsbG8="))).isEqualTo(409);
         ok(anil, "POST", "/listings/" + a + "/inspection", null);
+        assertThat(call(buyer, "GET", "/admin/inspections", null)).isEqualTo(403);
         assertThat(ok(admin, "GET", "/admin/inspections", null)).isNotEmpty();
-        ok(admin, "POST", "/admin/inspections/" + a, Map.of("passed", true, "note", "Dry and clean", "image", PICTURE));
+        inspector = addUser("Inspector", 5, false);
+        JsonNode request = null;
+        for (JsonNode row : ok(inspector, "GET", "/admin/inspections", null)) {
+            if (row.at("/listing/id").asText().equals(a.toString())) request = row;
+        }
+        assertThat(request).isNotNull();
+        assertThat(request.at("/farmerPhone").asText()).isNotBlank();
+        assertThat(request.at("/villageName").asText()).isNotBlank();
+        for (String path : List.of("overview", "verifications", "payments", "payouts", "disputes")) {
+            assertThat(call(inspector, "GET", "/admin/" + path, null)).as(path).isEqualTo(403);
+        }
+        ok(inspector, "POST", "/admin/inspections/" + a, Map.of("passed", true, "note", "Dry and clean", "image", PICTURE));
         assertThat(ok(buyer, "GET", "/listings?inspected=true&cropId=" + rice.getId(), null).at("/items")).hasSize(1);
         // Another grade than the one inspected
         Map<String, Object> changed = new HashMap<>(listing(30, 2000));
@@ -291,6 +304,14 @@ class MarketFlowTest {
         assertThat(sample.at("/address").asText()).isEqualTo("1 Mill Road");
         ok(anil, "POST", "/samples/" + sample.at("/id").asText() + "/sent", null);
         assertThat(ok(buyer, "GET", "/samples?side=BUYING", null).at("/items/0/status").asText()).isEqualTo("SENT");
+    }
+
+    @Test
+    void nobodyInspectsTheirOwnCrop() throws Exception {
+        String a = addListing(anil, 30, 2000);
+        ok(anil, "POST", "/listings/" + a + "/inspection", null);
+        inspector = anil;
+        assertThat(call(anil, "POST", "/admin/inspections/" + a, Map.of("passed", true, "note", "Good"))).isEqualTo(409);
     }
 
     // Helpers ----------------------------------------------------------------------------------
@@ -385,7 +406,7 @@ class MarketFlowTest {
         var call = request(HttpMethod.valueOf(method), "/api/market" + path);
         if (user != null) {
             call.header("Authorization", "Bearer " + jwtUtil.generateToken(user.toString(),
-                    Set.of(user.equals(admin) ? "ADMIN" : "FARMER"), 5));
+                    Set.of(user.equals(admin) ? "ADMIN" : user.equals(inspector) ? "QUALITY_INSPECTOR" : "FARMER"), 5));
         }
         if (body != null) {
             call.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));

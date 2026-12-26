@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.identity.service;
 
 import com.farmabook.farmAbook.identity.dto.RoleOptionDTO;
+import com.farmabook.farmAbook.identity.entity.Role;
 import com.farmabook.farmAbook.identity.repository.RoleRepository;
 
 import org.springframework.stereotype.Service;
@@ -18,10 +19,10 @@ public class RoleService {
         this.roleRepository = roleRepository;
     }
 
-    // Roles a user may pick at signup — ADMIN is never offered
+    // Roles a user may pick at signup — staff roles are never offered
     @Transactional(readOnly = true)
     public List<RoleOptionDTO> getSignupRoles() {
-        return roleRepository.findByNameNotOrderByIdAsc("ADMIN")
+        return roleRepository.findByNameNotInOrderByIdAsc(Role.STAFF)
                 .stream()
                 .map(role -> new RoleOptionDTO(role.getRoleId(), role.getName()))
                 .collect(Collectors.toList());
