@@ -50,6 +50,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `OrderPlacementService` creates orders, `OrderFlowService` moves them. Every step locks the order row first and checks its status; keep it that way. Lock listings only through `MarketListingRepository.lockAll`.
 - Ordering takes the quantity off the listing at once; declined, cancelled and expired items put it back.
 - `QUALITY_INSPECTOR` may only use the inspection endpoints of `/api/market/admin`; the rest needs `ADMIN`. Staff roles (`Role.STAFF`) are given in the database and must never be selectable.
+- `market_inspections` keeps every finished inspection as it was that day. A listing only has the result for its present quality; when that changes its report photo becomes `PAST_INSPECTION` and is not deleted.
 - Payment is manual: buyers pay to `MARKET_UPI_ID`, an admin confirms, and payouts are marked as paid by an admin.
 - Refuse a step with `BusinessRuleException` (409). Its message is translated in the app (`api_error_text.dart`), so change both together.
 

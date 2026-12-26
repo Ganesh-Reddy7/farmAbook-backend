@@ -298,6 +298,23 @@ class MarketFlowTest {
         changed.put("grade", "B");
         ok(anil, "PUT", "/listings/" + a, changed);
         assertThat(ok(buyer, "GET", "/listings?inspected=true&cropId=" + rice.getId(), null).at("/items")).isEmpty();
+        // The inspection and its photo stay, but no longer belong to the listing
+        JsonNode mine = ok(inspector, "GET", "/admin/inspections/done", null).at("/items");
+        assertThat(mine).hasSize(1);
+        assertThat(mine.at("/0/passed").asBoolean()).isTrue();
+        assertThat(mine.at("/0/grade").asText()).as("as inspected").isEqualTo("A");
+        assertThat(mine.at("/0/inspectorName").asText()).isEqualTo("Inspector");
+        String photo = mine.at("/0/fileId").asText();
+        assertThat(ok(inspector, "GET", "/files/" + photo, null).at("/image").asText()).isEqualTo(PICTURE);
+        assertThat(ok(buyer, "GET", "/listings/" + a, null).at("/files").toString()).doesNotContain(photo);
+        assertThat(call(anil, "DELETE", "/listings/" + a + "/files/" + photo, null)).isEqualTo(404);
+        assertThat(ok(inspector, "GET", "/admin/inspections/done?passed=false", null).at("/items")).isEmpty();
+        assertThat(ok(admin, "GET", "/admin/inspections/done", null).at("/items").toString()).contains(photo);
+        assertThat(call(buyer, "GET", "/admin/inspections/done", null)).isEqualTo(403);
+        UUID first = inspector;
+        inspector = addUser("Second", 6, false);
+        assertThat(ok(inspector, "GET", "/admin/inspections/done", null).at("/items")).as("of others").isEmpty();
+        inspector = first;
 
         ok(buyer, "POST", "/listings/" + a + "/samples", null);
         JsonNode sample = ok(anil, "GET", "/samples?side=SELLING", null).at("/items/0");

@@ -112,7 +112,7 @@ public class ListingService {
             listing.setInspectionStatus(InspectionStatus.NONE);
             listing.setInspectionNote(null);
             listing.setInspectedAt(null);
-            fileRepository.deleteByListingIdAndKind(listingId, ListingFileKind.INSPECTION_REPORT);
+            fileRepository.retireReports(listingId);
         }
         return mapper.toDTO(listing);
     }
@@ -279,7 +279,7 @@ public class ListingService {
     public void deleteFile(UUID userId, UUID listingId, UUID fileId) {
         lockOwn(userId, listingId);
         MarketListingFile file = fileRepository.findById(fileId)
-                .filter(f -> f.getListingId().equals(listingId) && f.getKind() != ListingFileKind.INSPECTION_REPORT)
+                .filter(f -> f.getListingId().equals(listingId) && (f.getKind() == ListingFileKind.PHOTO || f.getKind() == ListingFileKind.CERTIFICATE))
                 .orElseThrow(() -> new ResourceNotFoundException("File not found"));
         fileRepository.delete(file);
     }

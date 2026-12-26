@@ -5,6 +5,7 @@ import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.market.dto.AdminOverviewDTO;
 import com.farmabook.farmAbook.market.dto.DisputeDTO;
 import com.farmabook.farmAbook.market.dto.DisputeDecisionDTO;
+import com.farmabook.farmAbook.market.dto.InspectionDTO;
 import com.farmabook.farmAbook.market.dto.InspectionResultDTO;
 import com.farmabook.farmAbook.market.dto.InspectionRequestDTO;
 import com.farmabook.farmAbook.market.dto.NoteDTO;
@@ -20,6 +21,7 @@ import com.farmabook.farmAbook.market.service.MarketAdminService;
 import com.farmabook.farmAbook.market.service.OrderFlowService;
 import com.farmabook.farmAbook.market.service.OrderQueryService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -118,6 +120,16 @@ public class MarketAdminController {
     @PreAuthorize("hasAnyRole('ADMIN', 'QUALITY_INSPECTOR')")
     public ResponseEntity<ApiResponse<List<InspectionRequestDTO>>> getInspections() {
         return ApiResponseUtil.success("Inspections fetched successfully", adminService.getInspections());
+    }
+
+    /** Admins see all finished inspections, inspectors their own. */
+    @GetMapping("/inspections/done")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUALITY_INSPECTOR')")
+    public ResponseEntity<ApiResponse<PageDTO<InspectionDTO>>> getFinishedInspections(
+            @AuthenticationPrincipal UUID userId, HttpServletRequest request,
+            @RequestParam(required = false) Boolean passed, @RequestParam(defaultValue = "0") int page) {
+        return ApiResponseUtil.success("Inspections fetched successfully", adminService.getFinishedInspections(
+                request.isUserInRole("ADMIN") ? null : userId, passed, page));
     }
 
     @PostMapping("/inspections/{listingId}")

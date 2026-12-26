@@ -10,12 +10,15 @@ import com.farmabook.farmAbook.market.dto.AdminOverviewDTO;
 import com.farmabook.farmAbook.market.dto.CropSalesDTO;
 import com.farmabook.farmAbook.market.dto.DisputeDTO;
 import com.farmabook.farmAbook.market.dto.InspectionResultDTO;
+import com.farmabook.farmAbook.market.dto.InspectionDTO;
 import com.farmabook.farmAbook.market.dto.InspectionRequestDTO;
 import com.farmabook.farmAbook.market.dto.MonthSalesDTO;
+import com.farmabook.farmAbook.market.dto.PageDTO;
 import com.farmabook.farmAbook.market.dto.PaymentDTO;
 import com.farmabook.farmAbook.market.dto.PayoutDTO;
 import com.farmabook.farmAbook.market.dto.RegionDemandDTO;
 import com.farmabook.farmAbook.market.dto.VerificationDTO;
+import com.farmabook.farmAbook.market.entity.MarketInspection;
 import com.farmabook.farmAbook.market.entity.MarketListing;
 import com.farmabook.farmAbook.market.entity.MarketProfile;
 import com.farmabook.farmAbook.market.entity.MarketVerification;
@@ -30,6 +33,7 @@ import com.farmabook.farmAbook.market.enums.PayoutKind;
 import com.farmabook.farmAbook.market.enums.PayoutStatus;
 import com.farmabook.farmAbook.market.enums.VerificationStatus;
 import com.farmabook.farmAbook.market.repository.MarketDisputeRepository;
+import com.farmabook.farmAbook.market.repository.MarketInspectionRepository;
 import com.farmabook.farmAbook.market.repository.MarketListingRepository;
 import com.farmabook.farmAbook.market.repository.MarketOrderRepository;
 import com.farmabook.farmAbook.market.repository.MarketPaymentRepository;
@@ -64,6 +68,7 @@ public class MarketAdminService {
     private final MarketPaymentRepository paymentRepository;
     private final MarketPayoutRepository payoutRepository;
     private final MarketDisputeRepository disputeRepository;
+    private final MarketInspectionRepository inspectionRepository;
     private final CropMetaDataRepository cropRepository;
     private final CropNameService cropNameService;
     private final MarketProfileService profileService;
@@ -75,7 +80,8 @@ public class MarketAdminService {
                               MarketVerificationRepository verificationRepository,
                               MarketListingRepository listingRepository, MarketOrderRepository orderRepository,
                               MarketPaymentRepository paymentRepository, MarketPayoutRepository payoutRepository,
-                              MarketDisputeRepository disputeRepository, CropMetaDataRepository cropRepository,
+                              MarketDisputeRepository disputeRepository,
+                              MarketInspectionRepository inspectionRepository, CropMetaDataRepository cropRepository,
                               CropNameService cropNameService, MarketProfileService profileService,
                               ListingService listingService, ListingMapper listingMapper,
                               MarketNotificationService notifications) {
@@ -86,6 +92,7 @@ public class MarketAdminService {
         this.paymentRepository = paymentRepository;
         this.payoutRepository = payoutRepository;
         this.disputeRepository = disputeRepository;
+        this.inspectionRepository = inspectionRepository;
         this.cropRepository = cropRepository;
         this.cropNameService = cropNameService;
         this.profileService = profileService;
@@ -185,10 +192,35 @@ public class MarketAdminService {
         listing.setInspectionStatus(dto.passed() ? InspectionStatus.PASSED : InspectionStatus.FAILED);
         listing.setInspectionNote(dto.note().trim());
         listing.setInspectedAt(LocalDateTime.now());
+        MarketInspection inspection = new MarketInspection();
+        inspection.setListing(listing);
+        inspection.setInspectorId(userId);
+        inspection.setInspectorName(profileService.nameOf(userId));
+        inspection.setPassed(dto.passed());
+        inspection.setNote(listing.getInspectionNote());
+        inspection.setVariety(listing.getVariety());
+        inspection.setGrade(listing.getGrade());
+        inspection.setQuantity(listing.getQuantity());
+        inspection.setInspectedAt(listing.getInspectedAt());
         if (dto.image() != null) {
-            listingService.saveFile(listingId, ListingFileKind.INSPECTION_REPORT, dto.image());
+            inspection.setFileId(
+                    listingService.saveFile(listingId, ListingFileKind.INSPECTION_REPORT, dto.image()).id());
         }
+        inspectionRepository.save(inspection);
         notifications.aboutListing(listing.getSeller().getUserId(), NotificationType.INSPECTION_DONE, listing, null, null);
+    }
+
+    /** Finished inspections, newest first. Without an inspector those of all. */
+    @Transactional(readOnly = true)
+    public PageDTO<InspectionDTO> getFinishedInspections(UUID inspectorId, Boolean passed, int page) {
+        return PageDTO.of(inspectionRepository.findDone(inspectorId, passed, PageRequest.of(page, 20)), i -> {
+            MarketListing l = i.getListing();
+            return new InspectionDTO(i.getId(), l.getId(), l.getCrop().getCropName(),
+                    cropNameService.displayName(l.getCrop(), l.getState()), i.getVariety(), i.getGrade(),
+                    i.getQuantity(), l.getVillage().getNameEn(), l.getDistrict().getNameEn(), l.getState().getNameEn(),
+                    l.getSeller().getDisplayName(), i.isPassed(), i.getNote(), i.getFileId(), i.getInspectorName(),
+                    i.getInspectedAt());
+        });
     }
 
     private MarketProfile requireProfile(UUID userId) {

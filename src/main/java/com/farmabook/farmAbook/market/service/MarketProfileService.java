@@ -119,6 +119,10 @@ public class MarketProfileService {
                 .orElseThrow(() -> new BusinessRuleException("Please get your account verified before buying"));
     }
 
+    public String nameOf(UUID userId) {
+        return requireUser(userId).getUsername();
+    }
+
     public String phoneOf(MarketProfile profile) {
         return requireUser(profile.getUserId()).getPhone();
     }
