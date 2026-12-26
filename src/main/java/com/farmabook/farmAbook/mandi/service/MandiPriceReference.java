@@ -25,6 +25,7 @@ public class MandiPriceReference implements PriceReference {
     @Override
     @Transactional(readOnly = true)
     public Optional<Figures> find(UUID cropId, UUID stateId) {
+        priceRepository.planEachQuery();
         MandiPriceRepository.CropFigures found =
                 priceRepository.findCropFigures(cropId, stateId, LocalDate.now().minusDays(DAYS));
         return found.getSamples() == 0 ? Optional.empty()

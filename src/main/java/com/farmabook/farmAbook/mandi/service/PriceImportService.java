@@ -29,6 +29,9 @@ public class PriceImportService {
     private record MarketKey(UUID stateId, String district, String market) {
     }
 
+    private record ItemKey(UUID commodityId, String variety, String grade) {
+    }
+
     /** Returns how many rows were saved. Rows of unknown states are left out. */
     @Transactional
     public int save(List<FeedPrice> rows) {
@@ -37,7 +40,8 @@ public class PriceImportService {
             states.put(PlaceMatcher.normalize(rs.getString(2)), rs.getObject(1, UUID.class));
         });
         Map<String, UUID> commodities = commodityIds(rows);
-        Map<MarketKey, UUID> markets = marketIds();
+        Map<ItemKey, Integer> items = itemNumbers();
+        Map<MarketKey, Integer> markets = marketNumbers();
         Map<UUID, Map<String, UUID>> districts = new HashMap<>();
         Set<String> unknownStates = new HashSet<>();
         List<Object[]> prices = new ArrayList<>();
@@ -47,17 +51,20 @@ public class PriceImportService {
                 unknownStates.add(row.state());
                 continue;
             }
-            UUID marketId = markets.computeIfAbsent(new MarketKey(stateId, row.district(), row.market()),
+            int market = markets.computeIfAbsent(new MarketKey(stateId, row.district(), row.market()),
                     key -> addMarket(key, districts.computeIfAbsent(stateId, this::districtIds)));
-            prices.add(new Object[]{commodities.get(row.commodity()), marketId, row.variety(), row.grade(),
-                    row.date(), row.low(), row.high(), row.modal()});
+            int item = items.computeIfAbsent(
+                    new ItemKey(commodities.get(row.commodity()), row.variety(), row.grade()), this::addItem);
+            prices.add(new Object[]{item, market, row.date(), row.low(), row.high(), row.modal()});
         }
+        // Unchanged prices are left alone. Writing them again every two hours would only fill the disk.
         jdbc.batchUpdate("""
-                INSERT INTO mandi_prices (id, commodity_id, market_id, variety, grade, price_date,
-                                          min_price, max_price, modal_price)
-                VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (commodity_id, market_id, variety, grade, price_date) DO UPDATE
+                INSERT INTO mandi_daily_prices AS old (item_no, market_no, price_date, min_price, max_price, modal_price)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (item_no, market_no, price_date) DO UPDATE
                 SET min_price = excluded.min_price, max_price = excluded.max_price, modal_price = excluded.modal_price
+                WHERE (old.min_price, old.max_price, old.modal_price)
+                      IS DISTINCT FROM (excluded.min_price, excluded.max_price, excluded.modal_price)
                 """, prices, BATCH, (statement, price) -> {
             for (int i = 0; i < price.length; i++) {
                 statement.setObject(i + 1, price[i]);
@@ -85,13 +92,27 @@ public class PriceImportService {
         return ids;
     }
 
-    private Map<MarketKey, UUID> marketIds() {
-        Map<MarketKey, UUID> ids = new HashMap<>();
-        jdbc.query("SELECT id, state_id, district_name, name FROM mandi_markets", rs -> {
-            ids.put(new MarketKey(rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4)),
-                    rs.getObject(1, UUID.class));
+    private Map<ItemKey, Integer> itemNumbers() {
+        Map<ItemKey, Integer> numbers = new HashMap<>();
+        jdbc.query("SELECT item_no, commodity_id, variety, grade FROM mandi_items", rs -> {
+            numbers.put(new ItemKey(rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4)), rs.getInt(1));
         });
-        return ids;
+        return numbers;
+    }
+
+    private Integer addItem(ItemKey key) {
+        return jdbc.queryForObject("""
+                INSERT INTO mandi_items (commodity_id, variety, grade) VALUES (?, ?, ?)
+                ON CONFLICT (commodity_id, variety, grade) DO UPDATE SET variety = excluded.variety
+                RETURNING item_no""", Integer.class, key.commodityId(), key.variety(), key.grade());
+    }
+
+    private Map<MarketKey, Integer> marketNumbers() {
+        Map<MarketKey, Integer> numbers = new HashMap<>();
+        jdbc.query("SELECT market_no, state_id, district_name, name FROM mandi_markets", rs -> {
+            numbers.put(new MarketKey(rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4)), rs.getInt(1));
+        });
+        return numbers;
     }
 
     private Map<String, UUID> districtIds(UUID stateId) {
@@ -102,12 +123,12 @@ public class PriceImportService {
         return ids;
     }
 
-    private UUID addMarket(MarketKey key, Map<String, UUID> districts) {
+    private Integer addMarket(MarketKey key, Map<String, UUID> districts) {
         return jdbc.queryForObject("""
                 INSERT INTO mandi_markets (id, state_id, district_id, district_name, name)
                 VALUES (gen_random_uuid(), ?, ?, ?, ?)
                 ON CONFLICT (state_id, district_name, name) DO UPDATE SET name = excluded.name
-                RETURNING id""", UUID.class, key.stateId(),
+                RETURNING market_no""", Integer.class, key.stateId(),
                 PlaceMatcher.findDistrict(key.district(), districts).orElse(null), key.district(), key.market());
     }
 }

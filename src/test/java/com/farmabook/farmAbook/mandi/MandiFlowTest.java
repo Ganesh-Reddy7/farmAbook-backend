@@ -179,6 +179,23 @@ class MandiFlowTest {
     }
 
     @Test
+    void varietiesAndGradesKeepTheirOwnPrices() throws Exception {
+        row("Telangana", "Warangal", "Warangal", TODAY, 2000);
+        row("Telangana", "Warangal", "Warangal", TODAY, 2300);
+        ROWS.set(1, ROWS.get(1).replace("\"FAQ\"", "\"Medium\""));
+        row("Telangana", "Warangal", "Warangal", TODAY, 2600);
+        ROWS.set(2, ROWS.get(2).replace("\"Other\"", "\"Fine\""));
+        importJob.run();
+        JsonNode grain = grain(ok("GET", "/overview"));
+        assertThat(grain.path("markets").asInt()).isEqualTo(1);
+        JsonNode markets = ok("GET", "/commodities/" + grain.path("id").asText()).path("markets");
+        assertThat(markets).hasSize(3);
+        assertThat(markets.at("/0/variety").asText()).isEqualTo("Fine");
+        assertThat(markets.at("/1/grade").asText()).isEqualTo("Medium");
+        assertThat(markets.at("/2/modal").asInt()).isEqualTo(2000);
+    }
+
+    @Test
     void theEMarketSuggestsTheMandiPrice() {
         row("Telangana", "Warangal", "A", TODAY, 2000);
         row("Telangana", "Warangal", "B", TODAY, 2200);

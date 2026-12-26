@@ -59,6 +59,7 @@ public class MandiService {
 
     /** Followed commodities first, then those sold in the most markets. */
     public MandiOverviewDTO getOverview(UUID userId, UUID stateId, UUID districtId) {
+        priceRepository.planEachQuery();
         LocalDate last = priceRepository.findLastDate().orElse(null);
         if (last == null) {
             return new MandiOverviewDTO(null, List.of());
@@ -78,6 +79,7 @@ public class MandiService {
 
     /** A commodity can be opened without prices in the region, to choose another one. */
     public CommodityDetailDTO getCommodity(UUID userId, UUID commodityId, UUID stateId, UUID districtId) {
+        priceRepository.planEachQuery();
         MandiCommodity commodity = find(commodityId);
         LocalDate last = priceRepository.findLastDate().orElseGet(LocalDate::now);
         LocalDate since = last.minusDays(LATEST_DAYS - 1);
@@ -99,6 +101,7 @@ public class MandiService {
 
     /** One value per day on which a market of the region reported. */
     public List<DayPriceDTO> getTrend(UUID commodityId, UUID marketId, UUID stateId, UUID districtId, int days) {
+        priceRepository.planEachQuery();
         find(commodityId);
         return priceRepository.findTrend(commodityId, marketId, stateId, districtId, LocalDate.now().minusDays(days))
                 .stream()
