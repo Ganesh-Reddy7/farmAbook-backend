@@ -8,12 +8,16 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** What is traded, by the name AGMARKNET uses. */
@@ -35,6 +39,12 @@ public class MandiCommodity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "crop_id")
     private CropMetaData crop;
+
+    /** More crops of a farm this price is for, besides those named like {@link #crop}. */
+    @ManyToMany
+    @JoinTable(name = "mandi_farm_crops", joinColumns = @JoinColumn(name = "commodity_id"),
+            inverseJoinColumns = @JoinColumn(name = "crop_id"))
+    private Set<CropMetaData> farmCrops = new HashSet<>();
 
     @Column(name = "name_te", length = 150)
     private String nameTe;

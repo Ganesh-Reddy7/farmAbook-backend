@@ -57,6 +57,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 - `MandiImportJob` loads the AGMARKNET prices of the day from data.gov.in. Needs `DATA_GOV_API_KEY`, from the environment or from `local.properties` in the project folder (ignored by git, also for `MARKET_UPI_ID`); never log the address, it contains the key. The feed has only the current day, so the history grows from the first import.
 - Prices are in `mandi_daily_prices`. `mandi_items` is a commodity with its variety and grade; `item_no` and `market_no` are short numbers to save space and never leave the database, the API uses UUIDs. `mandi_prices` is the old table and is no longer read.
+- `mandi_farm_crops` says which other crops a farmer can have sown to get a price (the app shows them under "My crops"). Crops named like the `crop_id` need no row.
 - Give a `mandi_commodities` row a `crop_id` only when its price is for the crop as farmers sell it (not milled rice, dal or dry chilli): the E-Market suggests prices from it through `PriceReference`.
 
 ## Architecture

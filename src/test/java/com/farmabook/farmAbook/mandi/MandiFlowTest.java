@@ -179,6 +179,38 @@ class MandiFlowTest {
     }
 
     @Test
+    void sownCropsFindTheirPrices() throws Exception {
+        row("Telangana", "Warangal", "Warangal", TODAY, 7000);
+        ROWS.set(0, ROWS.get(0).replace("Test Grain(Whole)", "Cotton"));
+        importJob.run();
+        List<String> found = new ArrayList<>();
+        for (JsonNode commodity : ok("GET", "/overview").path("commodities")) {
+            if (commodity.path("name").asText().equals("Cotton")) {
+                commodity.path("farmCropIds").forEach(id -> found.add(id.asText()));
+            }
+        }
+        // One price for both kinds of cotton in our crop list
+        assertThat(found).containsExactlyInAnyOrder(
+                crop("900100").toString(), crop("900500").toString());
+    }
+
+    private UUID crop(String code) {
+        return (UUID) db.createNativeQuery("select id from crops where crop_code = :code", UUID.class)
+                .setParameter("code", code).getSingleResult();
+    }
+
+    @Test
+    void followedCropsStayWhenTheRegionHasNoPrice() throws Exception {
+        row("Telangana", "Warangal", "Warangal", TODAY, 2000);
+        importJob.run();
+        ok("PUT", "/commodities/" + grain(ok("GET", "/overview")).path("id").asText() + "/follow");
+        JsonNode kerala = ok("GET", "/overview?stateId=" + id("states", "Kerala"));
+        assertThat(grain(kerala)).isNull();
+        assertThat(kerala.at("/followedWithoutPrice/0/name").asText()).isEqualTo("Test Grain(Whole)");
+        assertThat(ok("GET", "/overview").path("followedWithoutPrice")).isEmpty();
+    }
+
+    @Test
     void varietiesAndGradesKeepTheirOwnPrices() throws Exception {
         row("Telangana", "Warangal", "Warangal", TODAY, 2000);
         row("Telangana", "Warangal", "Warangal", TODAY, 2300);
