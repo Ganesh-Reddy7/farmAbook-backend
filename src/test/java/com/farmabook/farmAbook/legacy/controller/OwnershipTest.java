@@ -1,7 +1,5 @@
 package com.farmabook.farmAbook.legacy.controller;
 
-import com.farmabook.farmAbook.ai.controller.AiController;
-import com.farmabook.farmAbook.ai.service.AiClientService;
 import com.farmabook.farmAbook.common.config.SecurityConfig;
 import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.security.JwtUtil;
@@ -55,7 +53,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Farmer 2 owns crop 11 and must not reach anything of farmer 1.
  */
 @WebMvcTest({CropController.class, ReturnEntryController.class, ReportController.class, FarmerController.class,
-        UserController.class, AiController.class})
+        UserController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, FarmerAccessService.class,
         CropService.class, ReturnEntryService.class, ReportService.class})
 class OwnershipTest {
@@ -72,7 +70,6 @@ class OwnershipTest {
     @MockitoBean private ReturnEntryRepository returnRepository;
     @MockitoBean private FarmerService farmerService;
     @MockitoBean private UserService userService;
-    @MockitoBean private AiClientService aiClientService;
     @MockitoBean private UserPhotoService userPhotoService;
 
     @BeforeEach
@@ -150,7 +147,6 @@ class OwnershipTest {
             GET    | /api/farmers                                     |
             POST   | /api/farmers                                     | farmer
             DELETE | /api/farmers/1                                   |
-            POST   | /api/ai/chat                                     | chat
             GET    | /api/users                                       |
             DELETE | /api/users/00000000-0000-0000-0000-000000000001  |
             """)
@@ -160,7 +156,6 @@ class OwnershipTest {
         }
         verify(farmerService, never()).deleteFarmer(anyLong());
         verify(userService, never()).deleteUser(any());
-        verify(aiClientService, never()).getAiResponse(any(), any());
 
         assertThat(call(ADMIN, "ADMIN", method, url, body)).isBetween(200, 204);
     }
@@ -214,7 +209,6 @@ class OwnershipTest {
             case "return" -> entry + "10}";
             case "returnOtherCrop" -> entry + "11}";
             case "report" -> "{\"farmerId\":1,\"startDate\":\"2026-01-01\",\"endDate\":\"2026-06-01\"}";
-            case "chat" -> "{\"userId\":1,\"query\":\"Profit?\"}";
             case "farmer" -> "{\"name\":\"Ramesh\",\"location\":\"Mallapur\",\"phoneNumber\":\"9000000001\"}";
             default -> throw new IllegalArgumentException(body);
         };

@@ -1,35 +1,42 @@
 package com.farmabook.farmAbook.ai.controller;
 
-import com.farmabook.farmAbook.ai.service.AiClientService;
+import com.farmabook.farmAbook.ai.dto.AnswerDTO;
+import com.farmabook.farmAbook.ai.dto.AssistantStatusDTO;
+import com.farmabook.farmAbook.ai.dto.QuestionDTO;
+import com.farmabook.farmAbook.ai.service.AssistantService;
+import com.farmabook.farmAbook.common.dto.ApiResponse;
+import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.security.Principal;
-import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/ai")
 public class AiController {
-    @Autowired
-    private AiClientService aiService;
 
-    /** For admins only, because the userId of the request is not checked. */
+    private final AssistantService assistantService;
+
+    public AiController(AssistantService assistantService) {
+        this.assistantService = assistantService;
+    }
+
+    /** The app asks when the chat opens, which also wakes up the AI. */
+    @GetMapping("/status")
+    public ResponseEntity<ApiResponse<AssistantStatusDTO>> getStatus() {
+        return ApiResponseUtil.success("Status fetched successfully", assistantService.getStatus());
+    }
+
     @PostMapping("/chat")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<String> chat(@RequestBody Map<String, Object> payload) {
-        // Extract data sent from UI
-        Long userId = Long.valueOf(payload.get("userId").toString());
-        String query = payload.get("query").toString();
-
-        // Forward to Python AI
-        String aiResponse = aiService.getAiResponse(userId, query);
-
-        return ResponseEntity.ok(aiResponse);
+    public ResponseEntity<ApiResponse<AnswerDTO>> ask(
+            @AuthenticationPrincipal UUID userId, @RequestBody @Valid QuestionDTO dto) {
+        return ApiResponseUtil.success("Question answered successfully", assistantService.answer(userId, dto));
     }
 }

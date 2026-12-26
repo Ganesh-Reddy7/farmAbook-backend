@@ -29,7 +29,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `catalog` | Reference data: `location`, `crop` |
 | `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
-| `loan`, `tractor`, `ai` | One feature each |
+| `loan`, `tractor` | One feature each |
+| `ai` | "Ask Agrivo": farmers ask about their own records |
 | `legacy` | Old crops, returns and reports. Do not extend; to be retired |
 
 - Each module has its own `controller`, `service`, `repository`, `entity`, `dto` and `enums` packages, as needed.
@@ -60,6 +61,12 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Prices are in `mandi_daily_prices`. `mandi_items` is a commodity with its variety and grade; `item_no` and `market_no` are short numbers to save space and never leave the database, the API uses UUIDs. `mandi_prices` is the old table and is no longer read.
 - `mandi_farm_crops` says which other crops a farmer can have sown to get a price (the app shows them under "My crops"). Crops named like the `crop_id` need no row.
 - Give a `mandi_commodities` row a `crop_id` only when its price is for the crop as farmers sell it (not milled rice, dal or dry chilli): the E-Market suggests prices from it through `PriceReference`.
+
+## Ask Agrivo (`ai`)
+
+- The AI only sorts a question into a `Topic`. It never gets records and never writes an answer: small models made up facts in Telugu and Hindi. `AssistantService` takes the figures from the services of the other modules, and the app writes the sentences.
+- Year and crop names are found by `QuestionReader` with fixed rules. Keep `Topic` and `resources/ai/topics.txt` the same.
+- `OllamaTopicFinder` needs Ollama with `OLLAMA_MODEL` (default `llama3.2`) at `OLLAMA_URL`. To use another AI, write another `TopicFinder`. Tapped topics work without any AI. Never log questions.
 
 ## Architecture
 
@@ -131,7 +138,6 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 Remove each entry once it is fixed.
 
-- `POST /api/ai/chat` passes the `userId` of the request to the AI service without checking it, so only `ADMIN` may call it. The app does not use it. Check the user before opening it to others.
 - `UserRepository` declares a UUID key, but `User`'s `@Id` is Long. Use `findByUserId`, not `findById`.
 
 ## Important Restrictions

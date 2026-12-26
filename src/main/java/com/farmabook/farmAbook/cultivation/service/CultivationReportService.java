@@ -35,6 +35,8 @@ public class CultivationReportService {
 
     private static final int MAX_YEARS = 50;
     private static final int CROPS_PER_LIST = 5;
+    private static final Comparator<CropProfitDTO> BY_PROFIT = Comparator.comparing(CropProfitDTO::getProfit)
+            .thenComparing(CropProfitDTO::getCropName);
 
     private final InvestmentRepository investmentRepository;
     private final CropReturnRepository cropReturnRepository;
@@ -93,6 +95,15 @@ public class CultivationReportService {
     // Best and worst crops by profit, for one financial year or for all time when year is null
     @Transactional(readOnly = true)
     public CropProfitReportDTO getCropProfits(UUID userId, Integer year) {
+        List<CropProfitDTO> crops = getAllCropProfits(userId, year);
+        return new CropProfitReportDTO(
+                crops.stream().limit(CROPS_PER_LIST).toList(),
+                crops.stream().sorted(BY_PROFIT).limit(CROPS_PER_LIST).toList());
+    }
+
+    // Every crop with entries, highest profit first
+    @Transactional(readOnly = true)
+    public List<CropProfitDTO> getAllCropProfits(UUID userId, Integer year) {
         Farmer farmer = farmerAccessService.requireFarmer(userId);
         LocalDate start = year != null ? new FinancialYear(year).start() : LocalDate.of(1900, 1, 1);
         LocalDate end = year != null ? new FinancialYear(year).end() : LocalDate.of(9999, 12, 31);
@@ -107,15 +118,10 @@ public class CultivationReportService {
         Set<UUID> cropIds = new HashSet<>(invested.keySet());
         cropIds.addAll(returned.keySet());
 
-        List<CropProfitDTO> crops = cropMetaDataRepository.findAllById(cropIds).stream()
+        return cropMetaDataRepository.findAllById(cropIds).stream()
                 .map(crop -> toProfit(crop, farmer.getState(), invested.get(crop.getId()), returned.get(crop.getId())))
+                .sorted(BY_PROFIT.reversed())
                 .toList();
-
-        Comparator<CropProfitDTO> byProfit = Comparator.comparing(CropProfitDTO::getProfit)
-                .thenComparing(CropProfitDTO::getCropName);
-        return new CropProfitReportDTO(
-                crops.stream().sorted(byProfit.reversed()).limit(CROPS_PER_LIST).toList(),
-                crops.stream().sorted(byProfit).limit(CROPS_PER_LIST).toList());
     }
 
     private CropProfitDTO toProfit(CropMetaData crop, State state, BigDecimal invested,
