@@ -25,7 +25,7 @@ market:
   payment:
     # UPI account that buyers pay to. Orders cannot be paid while it is empty.
     upi-id: ${MARKET_UPI_ID:}
-    payee-name: ${MARKET_PAYEE_NAME:FarmAbook}
+    payee-name: ${MARKET_PAYEE_NAME:Agrivo}
 
 mandi:
   feed:
