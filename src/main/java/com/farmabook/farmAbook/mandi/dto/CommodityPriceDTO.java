@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.mandi.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /** Latest prices of a commodity over the markets of a region, in rupees per quintal. */
@@ -11,6 +12,8 @@ public record CommodityPriceDTO(
         /** In the language of the request, or null. */
         String displayName,
         UUID cropId,
+        /** Crops a farmer can have sown to get this price. */
+        List<UUID> farmCropIds,
         long markets,
         BigDecimal lowest,
         BigDecimal average,

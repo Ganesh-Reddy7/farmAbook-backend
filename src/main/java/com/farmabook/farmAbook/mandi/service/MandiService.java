@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,19 +63,28 @@ public class MandiService {
         priceRepository.planEachQuery();
         LocalDate last = priceRepository.findLastDate().orElse(null);
         if (last == null) {
-            return new MandiOverviewDTO(null, List.of());
+            return new MandiOverviewDTO(null, List.of(), List.of());
         }
         Map<UUID, CommodityFigures> figures = priceRepository
                 .findFigures(null, stateId, districtId, last.minusDays(LATEST_DAYS - 1), last.minusDays(COMPARE_DAYS))
                 .stream().collect(Collectors.toMap(CommodityFigures::getCommodityId, Function.identity()));
         Set<UUID> followed = followRepository.findCommodityIds(userId);
-        List<CommodityPriceDTO> commodities = commodityRepository.findWithCropByIdIn(figures.keySet()).stream()
-                .map(c -> toDTO(c, figures.get(c.getId()), followed.contains(c.getId())))
+        Set<UUID> shown = new HashSet<>(figures.keySet());
+        shown.addAll(followed);
+        Map<UUID, List<UUID>> farmCrops = farmCropIds(shown);
+        Map<Boolean, List<CommodityPriceDTO>> byPrice = commodityRepository.findWithCropByIdIn(shown).stream()
+                .map(c -> toDTO(c, farmCrops.get(c.getId()), figures.get(c.getId()), followed.contains(c.getId())))
                 .sorted(Comparator.comparing(CommodityPriceDTO::followed).reversed()
                         .thenComparing(Comparator.comparingLong(CommodityPriceDTO::markets).reversed())
                         .thenComparing(CommodityPriceDTO::name))
-                .toList();
-        return new MandiOverviewDTO(last, commodities);
+                .collect(Collectors.partitioningBy(c -> c.average() != null));
+        return new MandiOverviewDTO(last, byPrice.get(true), byPrice.get(false));
+    }
+
+    private Map<UUID, List<UUID>> farmCropIds(Set<UUID> commodityIds) {
+        return commodityIds.isEmpty() ? Map.of() : commodityRepository.findFarmCrops(commodityIds).stream()
+                .collect(Collectors.groupingBy(MandiCommodityRepository.FarmCrop::getCommodityId,
+                        Collectors.mapping(MandiCommodityRepository.FarmCrop::getCropId, Collectors.toList())));
     }
 
     /** A commodity can be opened without prices in the region, to choose another one. */
@@ -95,7 +105,8 @@ public class MandiService {
                         p.getPrevious() == null ? null : p.getModal().subtract(p.getPrevious())))
                 .toList();
         return new CommodityDetailDTO(
-                toDTO(commodity, figures, followRepository.existsById(new MandiFollow.Key(userId, commodityId))),
+                toDTO(commodity, farmCropIds(Set.of(commodityId)).get(commodityId), figures,
+                        followRepository.existsById(new MandiFollow.Key(userId, commodityId))),
                 msp.map(CropMsp::getPrice).orElse(null), msp.map(CropMsp::getSeason).orElse(null), markets);
     }
 
@@ -125,13 +136,15 @@ public class MandiService {
                 .orElseThrow(() -> new ResourceNotFoundException("Commodity not found"));
     }
 
-    private CommodityPriceDTO toDTO(MandiCommodity commodity, CommodityFigures figures, boolean followed) {
+    private CommodityPriceDTO toDTO(MandiCommodity commodity, List<UUID> farmCropIds, CommodityFigures figures,
+                                    boolean followed) {
+        List<UUID> crops = farmCropIds == null ? List.of() : farmCropIds;
         UUID cropId = commodity.getCrop() == null ? null : commodity.getCrop().getId();
         return figures == null
                 ? new CommodityPriceDTO(commodity.getId(), commodity.getName(), displayName(commodity), cropId,
-                        0, null, null, null, null, null, followed)
+                        crops, 0, null, null, null, null, null, followed)
                 : new CommodityPriceDTO(commodity.getId(), commodity.getName(), displayName(commodity), cropId,
-                        figures.getMarkets(), figures.getLowest(), rupees(figures.getAverage()), figures.getHighest(),
+                        crops, figures.getMarkets(), figures.getLowest(), rupees(figures.getAverage()), figures.getHighest(),
                         rupees(figures.getChange()), figures.getLastDate(), followed);
     }
 
