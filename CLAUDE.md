@@ -52,6 +52,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Ordering takes the quantity off the listing at once; declined, cancelled and expired items put it back.
 - `QUALITY_INSPECTOR` may only use the inspection endpoints of `/api/market/admin`; the rest needs `ADMIN`. Staff roles (`Role.STAFF`) are given in the database and must never be selectable.
 - `market_inspections` keeps every finished inspection as it was that day. A listing only has the result for its present quality; when that changes its report photo becomes `PAST_INSPECTION` and is not deleted.
+- Addresses of buyers are one text that ends with the pincode; `FullAddress.require` checks it before it is saved or used.
 - Payment is manual: buyers pay to `MARKET_UPI_ID`, an admin confirms, and payouts are marked as paid by an admin.
 - Refuse a step with `BusinessRuleException` (409). Its message is translated in the app (`api_error_text.dart`), so change both together.
 

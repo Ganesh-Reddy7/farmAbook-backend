@@ -105,7 +105,7 @@ public class OrderPlacementService {
             throw new ResourceNotFoundException("Listing not found");
         }
         MarketListing first = listings.get(0);
-        MarketOrder order = newOrder(buyer, first, dto.deliveryAddress().trim());
+        MarketOrder order = newOrder(buyer, first, FullAddress.require(dto.deliveryAddress()));
         for (MarketListing listing : listings) {
             OrderLineDTO line = lines.get(listing.getId());
             // One transport collects the order

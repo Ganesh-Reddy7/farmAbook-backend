@@ -81,7 +81,7 @@ class MarketFlowTest {
         bala = addUser("Bala", 2, true);
         buyer = addUser("Buyer", 3, false);
         admin = addUser("Admin", 4, false);
-        ok(buyer, "PUT", "/profile", Map.of("displayName", "Sri Mills", "buyerType", "MILLER", "address", "1 Mill Road",
+        ok(buyer, "PUT", "/profile", Map.of("displayName", "Sri Mills", "buyerType", "MILLER", "address", "1 Mill Road, Mallapur - 504001",
                 "districtId", village.getSubDistrict().getDistrict().getId(), "upiId", "mill@bank"));
         ok(buyer, "POST", "/profile/verification", Map.of("documentType", "GST", "image", PICTURE));
         ok(admin, "POST", "/admin/verifications/" + buyer + "/approve", null);
@@ -316,9 +316,11 @@ class MarketFlowTest {
         assertThat(ok(inspector, "GET", "/admin/inspections/done", null).at("/items")).as("of others").isEmpty();
         inspector = first;
 
+        assertThat(call(buyer, "POST", "/orders", Map.of("lines", List.of(line(a, 5, 2500)),
+                "deliveryAddress", "Mill Road"))).as("no pincode").isEqualTo(409);
         ok(buyer, "POST", "/listings/" + a + "/samples", null);
         JsonNode sample = ok(anil, "GET", "/samples?side=SELLING", null).at("/items/0");
-        assertThat(sample.at("/address").asText()).isEqualTo("1 Mill Road");
+        assertThat(sample.at("/address").asText()).isEqualTo("1 Mill Road, Mallapur - 504001");
         assertThat(sample.at("/buyerPhone").asText()).isNotBlank();
         assertThat(sample.at("/buyerType").asText()).isNotBlank();
         assertThat(sample.at("/buyerState").asText()).isNotBlank();
@@ -385,7 +387,7 @@ class MarketFlowTest {
 
     @SafeVarargs
     private static Map<String, Object> order(Map<String, Object>... lines) {
-        return Map.of("lines", List.of(lines), "deliveryAddress", "1 Mill Road");
+        return Map.of("lines", List.of(lines), "deliveryAddress", "1 Mill Road, Mallapur - 504001");
     }
 
     @SafeVarargs

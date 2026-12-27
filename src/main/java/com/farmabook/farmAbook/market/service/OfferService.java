@@ -63,6 +63,8 @@ public class OfferService {
                 List.of(OfferStatus.PENDING, OfferStatus.COUNTERED))) {
             throw new BusinessRuleException("You already have an open offer for this listing");
         }
+        // An accepted offer becomes an order to this address
+        FullAddress.require(buyer.getAddress());
         MarketOffer offer = new MarketOffer();
         offer.setListing(listing);
         offer.setBuyer(buyer);

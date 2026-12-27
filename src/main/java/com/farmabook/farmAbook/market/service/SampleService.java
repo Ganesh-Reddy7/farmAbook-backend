@@ -52,7 +52,7 @@ public class SampleService {
         MarketSample sample = new MarketSample();
         sample.setListing(listing);
         sample.setBuyer(buyer);
-        sample.setAddress(buyer.getAddress());
+        sample.setAddress(FullAddress.require(buyer.getAddress()));
         sampleRepository.save(sample);
         notifications.aboutListing(listing.getSeller().getUserId(), NotificationType.SAMPLE_REQUESTED, listing,
                 buyer.getDisplayName(), null);
@@ -69,6 +69,7 @@ public class SampleService {
         if (sample.getStatus() != SampleStatus.REQUESTED) {
             throw new BusinessRuleException("This request is already answered");
         }
+        sample.setAddress(currentAddress(sample));
         sample.setStatus(sent ? SampleStatus.SENT : SampleStatus.DECLINED);
         notifications.aboutListing(sample.getBuyer().getUserId(),
                 sent ? NotificationType.SAMPLE_SENT : NotificationType.SAMPLE_DECLINED, sample.getListing(),
@@ -84,12 +85,18 @@ public class SampleService {
                 : sampleRepository.findByBuyer_UserIdOrderByCreatedAtDesc(userId, pageable), s -> toDTO(s, selling));
     }
 
+    /** Until the farmer has answered, a corrected address of the buyer counts. */
+    private static String currentAddress(MarketSample sample) {
+        String latest = sample.getBuyer().getAddress();
+        return sample.getStatus() == SampleStatus.REQUESTED && latest != null ? latest : sample.getAddress();
+    }
+
     /** The farmer keeps the contact after sending, to ask whether the sample arrived. */
     private SampleDTO toDTO(MarketSample sample, boolean selling) {
         MarketProfile buyer = sample.getBuyer();
         boolean contact = selling && sample.getStatus() != SampleStatus.DECLINED;
         return new SampleDTO(sample.getId(), mapper.toDTO(sample.getListing(), null), PersonDTO.of(buyer),
-                contact ? sample.getAddress() : null,
+                contact ? currentAddress(sample) : null,
                 contact ? profileService.phoneOf(buyer) : null,
                 contact ? buyer.getBuyerType() : null,
                 contact && buyer.getDistrict() != null ? buyer.getDistrict().getNameEn() : null,

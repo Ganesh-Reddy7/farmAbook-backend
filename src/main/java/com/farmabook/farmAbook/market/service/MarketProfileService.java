@@ -73,7 +73,7 @@ public class MarketProfileService {
         }
         profile.setDisplayName(name);
         profile.setBuyerType(dto.buyerType());
-        profile.setAddress(dto.address().trim());
+        profile.setAddress(FullAddress.require(dto.address()));
         profile.setUpiId(dto.upiId() == null || dto.upiId().isBlank() ? null : dto.upiId());
         District district = districtRepository.findById(dto.districtId())
                 .orElseThrow(() -> new ResourceNotFoundException("District not found"));
