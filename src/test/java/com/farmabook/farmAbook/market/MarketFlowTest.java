@@ -319,8 +319,23 @@ class MarketFlowTest {
         ok(buyer, "POST", "/listings/" + a + "/samples", null);
         JsonNode sample = ok(anil, "GET", "/samples?side=SELLING", null).at("/items/0");
         assertThat(sample.at("/address").asText()).isEqualTo("1 Mill Road");
+        assertThat(sample.at("/buyerPhone").asText()).isNotBlank();
+        assertThat(sample.at("/buyerType").asText()).isNotBlank();
+        assertThat(sample.at("/buyerState").asText()).isNotBlank();
         ok(anil, "POST", "/samples/" + sample.at("/id").asText() + "/sent", null);
-        assertThat(ok(buyer, "GET", "/samples?side=BUYING", null).at("/items/0/status").asText()).isEqualTo("SENT");
+        JsonNode sent = ok(anil, "GET", "/samples?side=SELLING", null).at("/items/0");
+        assertThat(sent.at("/buyerPhone")).as("still needed to ask whether it arrived").isEqualTo(sample.at("/buyerPhone"));
+        JsonNode bought = ok(buyer, "GET", "/samples?side=BUYING", null).at("/items/0");
+        assertThat(bought.at("/status").asText()).isEqualTo("SENT");
+        assertThat(bought.at("/buyerPhone").isNull()).isTrue();
+
+        ok(buyer, "POST", "/listings/" + a + "/samples", null);
+        String second = ok(anil, "GET", "/samples?side=SELLING", null).at("/items/0/id").asText();
+        ok(anil, "POST", "/samples/" + second + "/decline", null);
+        JsonNode declined = ok(anil, "GET", "/samples?side=SELLING", null).at("/items/0");
+        assertThat(declined.at("/status").asText()).isEqualTo("DECLINED");
+        assertThat(declined.at("/buyerPhone").isNull()).isTrue();
+        assertThat(declined.at("/address").isNull()).isTrue();
     }
 
     @Test

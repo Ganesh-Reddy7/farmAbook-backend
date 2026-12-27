@@ -81,10 +81,19 @@ public class SampleService {
         boolean selling = side == TradeSide.SELLING;
         return PageDTO.of(selling
                 ? sampleRepository.findByListing_Seller_UserIdOrderByCreatedAtDesc(userId, pageable)
-                : sampleRepository.findByBuyer_UserIdOrderByCreatedAtDesc(userId, pageable), s -> new SampleDTO(
-                s.getId(), mapper.toDTO(s.getListing(), null), PersonDTO.of(s.getBuyer()),
-                selling && s.getStatus() == SampleStatus.REQUESTED ? s.getAddress() : null,
-                selling && s.getStatus() == SampleStatus.REQUESTED ? profileService.phoneOf(s.getBuyer()) : null,
-                s.getStatus(), s.getCreatedAt()));
+                : sampleRepository.findByBuyer_UserIdOrderByCreatedAtDesc(userId, pageable), s -> toDTO(s, selling));
+    }
+
+    /** The farmer keeps the contact after sending, to ask whether the sample arrived. */
+    private SampleDTO toDTO(MarketSample sample, boolean selling) {
+        MarketProfile buyer = sample.getBuyer();
+        boolean contact = selling && sample.getStatus() != SampleStatus.DECLINED;
+        return new SampleDTO(sample.getId(), mapper.toDTO(sample.getListing(), null), PersonDTO.of(buyer),
+                contact ? sample.getAddress() : null,
+                contact ? profileService.phoneOf(buyer) : null,
+                contact ? buyer.getBuyerType() : null,
+                contact && buyer.getDistrict() != null ? buyer.getDistrict().getNameEn() : null,
+                contact && buyer.getState() != null ? buyer.getState().getNameEn() : null,
+                sample.getStatus(), sample.getCreatedAt());
     }
 }
