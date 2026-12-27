@@ -1,0 +1,8 @@
+Your Agrivo password was changed
+Hello {name},
+
+Your Agrivo password was just changed with a one-time code. All phones that were logged in have to log in again.
+
+If this was not you, use "Forgot password?" in the app now to choose a new password.
+
+Agrivo

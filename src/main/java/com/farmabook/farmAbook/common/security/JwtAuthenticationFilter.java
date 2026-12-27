@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
@@ -25,6 +26,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Autowired
     private JwtUtil jwtUtil;
 
+    // Missing only in tests of a single controller
+    @Autowired
+    private ObjectProvider<LoginCheck> loginCheck;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -40,6 +45,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 if (claims != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                     UUID userId = UUID.fromString(claims.getSubject());
+
+                    LoginCheck check = loginCheck.getIfAvailable();
+                    if (check != null && !check.isStillValid(userId, claims.getIssuedAt().toInstant())) {
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                        response.setContentType("application/json");
+                        response.getWriter().write("{\"result\":false,\"message\":\"SESSION_ENDED\",\"statusCode\":401}");
+                        return;
+                    }
 
                     @SuppressWarnings("unchecked")
                     List<String> roles = claims.get("roles", List.class);

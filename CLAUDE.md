@@ -116,6 +116,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Get the user from `@AuthenticationPrincipal UUID userId` and check ownership in the service.
 - Endpoints that still receive a Long `farmerId` check it with `FarmerAccessService.requireOwnFarmer`. Lists of all farmers or users and deleting them need `ADMIN`. `EndpointAccessTest` fails for an endpoint that looks at neither the user nor a role.
 - Logins are signed with `JWT_SECRET` (32 characters or more), from the environment or `local.properties`. Without it every restart logs everybody out.
+- Forgot password (`PasswordResetService`): a one-time code by email or from an admin. Its public endpoints must answer the same for unknown phone numbers. Emails need `MAIL_USERNAME` and `MAIL_PASSWORD` (Gmail app password) in the environment or `local.properties`; texts are in `resources/mail`. Never log codes or addresses.
+- `LoginCheck` runs with every request: a password reset or closed account ends all logins with 401 `SESSION_ENDED`.
 - Expose UUIDs in new endpoints, never Long IDs. `legacyFarmerId` in the login response is a temporary exception for legacy endpoints.
 - Return `ApiResponse<T>` through `ApiResponseUtil` in new endpoints.
 - Put `@Valid` on every `@RequestBody`.

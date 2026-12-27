@@ -1,0 +1,12 @@
+Your Agrivo code
+Hello {name},
+
+Your code for a new Agrivo password is:
+
+{code}
+
+It works for {minutes} minutes and only once. Never give it to anybody, also not to people who say they are from Agrivo.
+
+If you did not ask for it, you can ignore this email. Your password stays the same.
+
+Agrivo

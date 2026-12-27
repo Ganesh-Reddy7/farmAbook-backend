@@ -34,6 +34,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/users/login",
                                 "/api/users/register",
+                                "/api/password-reset",
+                                "/api/password-reset/request",
                                 "/api/locations/**",
                                 "/api/cropMetaData/**",
                                 "/v3/api-docs/**",

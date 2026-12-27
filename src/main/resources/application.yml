@@ -13,6 +13,20 @@ spring:
       ddl-auto: validate
     show-sql: false
     database-platform: org.hibernate.dialect.PostgreSQLDialect
+  mail:
+    # Sends the codes for a forgotten password. A Gmail account needs an "app password",
+    # see myaccount.google.com/apppasswords. Without them only an admin can give out codes.
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: ${MAIL_TLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   security:
     user:
       name: ganesh
@@ -20,6 +34,12 @@ spring:
 
 server:
   port: 8080
+
+management:
+  health:
+    mail:
+      # Would log in to the email account with every health check
+      enabled: false
 
 market:
   payment:

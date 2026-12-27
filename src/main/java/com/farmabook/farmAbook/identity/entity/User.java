@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
@@ -46,6 +47,9 @@ public class User {
 
     @Column(nullable = false)
     private String password;
+
+    /** Set by a reset. Logins from before it are not accepted any more. */
+    private Instant passwordChangedAt;
 
     @Column(nullable = false)
     private Boolean isActive = true;

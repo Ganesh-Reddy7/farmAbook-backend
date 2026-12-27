@@ -32,6 +32,8 @@ class EndpointAccessTest {
             "LocationController.getVillages",
             "MandiController.getTrend",
             "ParcelController.getAreaUnits",
+            "PasswordResetController.requestCode",
+            "PasswordResetController.resetPassword", // needs the code of the user
             "RoleController.getSignupRoles",
             "UserController.login",
             "UserController.registerUser");
