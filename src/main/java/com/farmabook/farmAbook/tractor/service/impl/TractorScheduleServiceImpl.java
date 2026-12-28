@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.tractor.service.impl;
 
 import java.time.Duration;
+import com.farmabook.farmAbook.common.exception.BusinessRuleException;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.dto.CreateScheduleRequest;
 import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
@@ -134,45 +135,33 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
         TractorSchedule schedule = repository.findById(scheduleId).orElseThrow(() -> new EntityNotFoundException("Schedule not found"));
         farmerAccessService.requireOwnFarmer(userId, schedule.getFarmerId());
 
-        validateStatusTransition(schedule.getStatus(), status);
+        TractorScheduleStatus current = schedule.getStatus();
+        // The same button pressed twice, or on two phones
+        if (status == current && isOpen(current)) return mapToResponse(schedule);
+        if (!isAllowed(current, status)) throw new BusinessRuleException("This job has already moved on. Please refresh");
 
+        LocalDateTime now = LocalDateTime.now();
+        Long worked = elapsedSeconds(schedule);
+        schedule.setWorkedSeconds(worked == null ? 0 : worked);
+        schedule.setClockStartedAt(status == TractorScheduleStatus.IN_PROGRESS ? now : null);
         schedule.setStatus(status);
-        schedule.setUpdatedAt(LocalDateTime.now());
+        schedule.setUpdatedAt(now);
         TractorSchedule saved = repository.save(schedule);
 
         return mapToResponse(saved);
     }
 
-    private void validateStatusTransition(
-            TractorScheduleStatus current,
-            TractorScheduleStatus next
-    ) {
-        switch (current) {
-            case PENDING -> {
-                if (next != TractorScheduleStatus.IN_PROGRESS &&
-                        next != TractorScheduleStatus.CANCELLED) {
-                    throw new IllegalStateException(
-                            "Pending job can only go to IN_PROGRESS or CANCELLED"
-                    );
-                }
-            }
-            case IN_PROGRESS -> {
-                if (next != TractorScheduleStatus.COMPLETED &&
-                        next != TractorScheduleStatus.CANCELLED) {
-                    throw new IllegalStateException(
-                            "In-progress job can only go to COMPLETED or CANCELLED"
-                    );
-                }
-            }
-            case COMPLETED, CANCELLED -> {
-                throw new IllegalStateException(
-                        "Cannot change status of a job that is " + current
-                );
-            }
-        }
+    private static boolean isOpen(TractorScheduleStatus status) {
+        return status == TractorScheduleStatus.IN_PROGRESS || status == TractorScheduleStatus.PAUSED;
     }
 
-
+    private static boolean isAllowed(TractorScheduleStatus current, TractorScheduleStatus next) {
+        return switch (current) {
+            case PENDING -> next == TractorScheduleStatus.IN_PROGRESS || next == TractorScheduleStatus.CANCELLED;
+            case IN_PROGRESS, PAUSED -> next != TractorScheduleStatus.PENDING;
+            case COMPLETED, CANCELLED -> false;
+        };
+    }
 
     private TractorScheduleResponse mapToResponse(TractorSchedule s) {
 
@@ -210,13 +199,12 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
         return response.build();
     }
 
-    // A job is only updated when its status changes, so updatedAt is when it was started
     private Long elapsedSeconds(TractorSchedule s) {
-        if (s.getStatus() != TractorScheduleStatus.IN_PROGRESS || s.getUpdatedAt() == null) {
-            return null;
-        }
-        return Math.max(Duration.between(s.getUpdatedAt(), LocalDateTime.now()).toSeconds(), 0);
+        if (!isOpen(s.getStatus())) return null;
+        if (s.getStatus() == TractorScheduleStatus.PAUSED) return s.getWorkedSeconds();
+        // Jobs started before pausing was possible have no clock. They were last updated when they started
+        LocalDateTime started = s.getClockStartedAt() != null ? s.getClockStartedAt() : s.getUpdatedAt();
+        if (started == null) return null;
+        return s.getWorkedSeconds() + Math.max(Duration.between(started, LocalDateTime.now()).toSeconds(), 0);
     }
-
-
 }

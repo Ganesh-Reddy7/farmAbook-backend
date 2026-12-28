@@ -58,6 +58,13 @@ public class TractorSchedule {
     @Enumerated(EnumType.STRING)
     private TractorScheduleStatus status;
 
+    /** When the clock last started. Null unless the job is running. */
+    private LocalDateTime clockStartedAt;
+
+    /** Time worked before {@link #clockStartedAt}, without the breaks. */
+    @Column(nullable = false)
+    private long workedSeconds;
+
     private Integer priorityOrder;
 
     @Column(name = "client_display_name", length = 100)

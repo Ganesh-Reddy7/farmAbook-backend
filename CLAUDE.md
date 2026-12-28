@@ -68,7 +68,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 - `TractorEquipment` (rotavator, trailer and so on) has its own endpoints at `/api/tractor-equipment`. Removing it only hides it; its returns and expenses stay.
 - A `TractorActivity` or `TractorExpense` needs a tractor, equipment or both. An activity without a tractor is a rental, so `tractor` can be null: queries must not lose these rows through an inner join.
-- A planned job (`TractorSchedule`) can have equipment too. Finishing a job does not create a return; the app opens the return form filled in from the job.
+- A planned job (`TractorSchedule`) can have equipment too. Finishing a job does not create a return; the app opens the return form filled in from the job. It can be paused (`PAUSED`): `worked_seconds` is the time before `clock_started_at`, so breaks do not count.
 - The expenses of equipment are only its own. The diesel of the tractor is not divided.
 
 ## Ask Agrivo (`ai`)

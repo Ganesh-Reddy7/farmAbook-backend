@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * What equipment earns and costs, over HTTP.
- * Needs Postgres with db/2027-01-01-tractor-equipment.sql and db/2027-01-02-schedule-equipment.sql applied. Everything is rolled back.
+ * Needs Postgres with the files in db/ up to 2027-01-03-pause-tractor-job.sql applied. Everything is rolled back.
  */
 @SpringBootTest(properties = "mandi.feed.api-key=")
 @AutoConfigureMockMvc
@@ -166,6 +166,21 @@ class TractorEquipmentFlowTest {
         ok("POST", "/tractor/schedule", job);
         assertThat(response("GET", "/tractor/schedule/farmer/" + farmer, null).get(1).at("/equipmentId").isNull())
                 .isTrue();
+
+        // Pausing is saved with its time
+        String status = "/tractor/schedule/" + planned.at("/id").asLong() + "/updateStatus?status=";
+        ok("PATCH", status + "IN_PROGRESS", null);
+        ok("PATCH", status + "PAUSED", null);
+        db.flush();
+        db.clear();
+        JsonNode paused = null;
+        for (JsonNode one : response("GET", "/tractor/schedule/farmer/" + farmer, null)) {
+            if (one.at("/id").equals(planned.at("/id"))) paused = one;
+        }
+        assertThat(paused).isNotNull();
+        assertThat(paused.at("/status").asText()).isEqualTo("PAUSED");
+        assertThat(paused.at("/elapsedSeconds").asLong()).isBetween(0L, 5L);
+        assertThat(send("PATCH", status + "PENDING", null).getStatus()).isEqualTo(409);
     }
 
     private String add(String type, String name) throws Exception {

@@ -36,7 +36,7 @@ public class TractorScheduleResponse {
     private BigDecimal expectedFuelLitres;
     private BigDecimal expectedFuelCost;
 
-    /** Seconds since the job was started; only set while it is IN_PROGRESS. */
+    /** Seconds worked so far, without breaks; only set while the job is IN_PROGRESS or PAUSED. */
     private Long elapsedSeconds;
 
 }
