@@ -53,9 +53,11 @@ public class MandiController {
     public ResponseEntity<ApiResponse<List<DayPriceDTO>>> getTrend(
             @PathVariable UUID id, @RequestParam(required = false) UUID marketId,
             @RequestParam(required = false) UUID stateId, @RequestParam(required = false) UUID districtId,
+            @RequestParam(required = false) String variety, @RequestParam(required = false) String grade,
             @RequestParam(defaultValue = "30") int days) {
         return ApiResponseUtil.success("Price trend fetched successfully",
-                mandiService.getTrend(id, marketId, stateId, districtId, Math.max(1, Math.min(days, MAX_DAYS))));
+                mandiService.getTrend(id, marketId, stateId, districtId, variety, grade,
+                        Math.max(1, Math.min(days, MAX_DAYS))));
     }
 
     @PutMapping("/commodities/{id}/follow")

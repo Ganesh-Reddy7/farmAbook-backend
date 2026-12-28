@@ -105,10 +105,13 @@ public interface MandiPriceRepository extends JpaRepository<MandiPrice, MandiPri
               AND (CAST(:marketId AS uuid) IS NULL OR m.id = CAST(:marketId AS uuid))
               AND (CAST(:stateId AS uuid) IS NULL OR m.state_id = CAST(:stateId AS uuid))
               AND (CAST(:districtId AS uuid) IS NULL OR m.district_id = CAST(:districtId AS uuid))
+              AND (CAST(:variety AS varchar) IS NULL OR i.variety = CAST(:variety AS varchar))
+              AND (CAST(:grade AS varchar) IS NULL OR i.grade = CAST(:grade AS varchar))
             GROUP BY p.price_date
             ORDER BY p.price_date""")
     List<DayPrice> findTrend(@Param("commodityId") UUID commodityId, @Param("marketId") UUID marketId,
                              @Param("stateId") UUID stateId, @Param("districtId") UUID districtId,
+                             @Param("variety") String variety, @Param("grade") String grade,
                              @Param("since") LocalDate since);
 
     interface CropFigures {

@@ -110,12 +110,13 @@ public class MandiService {
                 msp.map(CropMsp::getPrice).orElse(null), msp.map(CropMsp::getSeason).orElse(null), markets);
     }
 
-    /** One value per day on which a market of the region reported. */
-    public List<DayPriceDTO> getTrend(UUID commodityId, UUID marketId, UUID stateId, UUID districtId, int days) {
+    /** One value per day on which a market of the region reported. Without variety and grade over all of them. */
+    public List<DayPriceDTO> getTrend(UUID commodityId, UUID marketId, UUID stateId, UUID districtId,
+                                      String variety, String grade, int days) {
         priceRepository.planEachQuery();
         find(commodityId);
-        return priceRepository.findTrend(commodityId, marketId, stateId, districtId, LocalDate.now().minusDays(days))
-                .stream()
+        return priceRepository.findTrend(commodityId, marketId, stateId, districtId, variety, grade,
+                        LocalDate.now().minusDays(days)).stream()
                 .map(d -> new DayPriceDTO(d.getDay(), d.getLow(), rupees(d.getAverage()), d.getHigh()))
                 .toList();
     }

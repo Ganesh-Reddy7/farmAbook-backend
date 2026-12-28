@@ -169,6 +169,25 @@ class MandiFlowTest {
     }
 
     @Test
+    void theTrendCanBeForOneVariety() throws Exception {
+        row("Telangana", "Warangal", "Warangal", TODAY.minusDays(1), 2000);
+        row("Telangana", "Warangal", "Warangal", TODAY, 2200);
+        ROWS.add(ROWS.get(1).replace("Other", "Fine").replace("2200", "3000").replace("2300", "3100"));
+        importJob.run();
+        JsonNode grain = grain(ok("GET", "/overview"));
+        String path = "/commodities/" + grain.path("id").asText();
+        JsonNode markets = ok("GET", path).at("/markets");
+        assertThat(markets).hasSize(2);
+        String trend = path + "/trend?marketId=" + markets.at("/0/marketId").asText();
+        assertThat(ok("GET", trend).at("/1/average").asInt()).as("both").isEqualTo(2600);
+        JsonNode other = ok("GET", trend + "&variety=Other&grade=FAQ");
+        assertThat(other).hasSize(2);
+        assertThat(other.at("/1/average").asInt()).isEqualTo(2200);
+        assertThat(ok("GET", trend + "&variety=Fine&grade=FAQ")).hasSize(1);
+        assertThat(ok("GET", trend + "&variety=")).as("no such variety").isEmpty();
+    }
+
+    @Test
     void correctedPricesReplaceTheOldOnes() throws Exception {
         row("Telangana", "Warangal", "Warangal", TODAY, 2000);
         importJob.run();
