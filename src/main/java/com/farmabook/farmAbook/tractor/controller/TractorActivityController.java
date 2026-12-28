@@ -4,6 +4,7 @@ import com.farmabook.farmAbook.tractor.dto.ActivityTrendRangeResponse;
 import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.tractor.dto.ActivityEquipmentDTO;
+import com.farmabook.farmAbook.tractor.dto.ActivityFuelDTO;
 import com.farmabook.farmAbook.tractor.dto.ClientActivitySummaryDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
@@ -29,7 +30,7 @@ public class TractorActivityController {
 
     // 1️⃣ Create a new activity (farmerId is included in DTO)
     @PostMapping("/create")
-    public ResponseEntity<TractorActivityDTO> createActivity(@AuthenticationPrincipal UUID userId, @RequestBody TractorActivityDTO dto) {
+    public ResponseEntity<TractorActivityDTO> createActivity(@AuthenticationPrincipal UUID userId, @RequestBody @Valid TractorActivityDTO dto) {
         TractorActivity activity = activityService.createActivity(userId, dto);
         return ResponseEntity.ok(activityService.toDTO(activity));
     }
@@ -51,6 +52,14 @@ public class TractorActivityController {
             @AuthenticationPrincipal UUID userId, @PathVariable Long id, @RequestBody @Valid ActivityEquipmentDTO dto) {
         activityService.setEquipment(userId, id, dto.equipmentId());
         return ApiResponseUtil.success("Equipment changed", null);
+    }
+
+    /** Sets, corrects or clears the diesel of a saved return. */
+    @PutMapping("/{id}/fuel")
+    public ResponseEntity<ApiResponse<Void>> setFuel(
+            @AuthenticationPrincipal UUID userId, @PathVariable Long id, @RequestBody @Valid ActivityFuelDTO dto) {
+        activityService.setFuel(userId, id, dto.litres());
+        return ApiResponseUtil.success("Diesel changed", null);
     }
 
     // 3️⃣ Get activities for a given tractor

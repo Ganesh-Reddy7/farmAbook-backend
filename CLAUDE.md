@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest` and `TractorEquipmentFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest` and `TractorFuelFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -70,6 +70,10 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - A `TractorActivity` or `TractorExpense` needs a tractor, equipment or both. An activity without a tractor is a rental, so `tractor` can be null: queries must not lose these rows through an inner join.
 - A planned job (`TractorSchedule`) can have equipment too. Finishing a job does not create a return; the app opens the return form filled in from the job. It can be paused (`PAUSED`): `worked_seconds` is the time before `clock_started_at`, so breaks do not count.
 - The expenses of equipment are only its own. The diesel of the tractor is not divided.
+- Diesel counts as an expense when it is bought. `fuel_litres` and `fuel_cost` of a `TractorActivity` are what one job used, for its profit only; never add them to the expenses.
+- `EquipmentType` says what work needs: field work by the acre, the rest by the hour. `FuelMath.factor` corrects this with what the farmer bought. Farmers seldom fill the tank, so never calculate from one filling to the next.
+- The diesel left in a tank is estimated by `FuelMath.left` and never stored. A `TractorFuelCheck` is the farmer's correction (left now, used more, lost); the estimate goes on from the latest one. Lost diesel is not an expense either.
+- `DieselImportJob` loads the diesel prices of all districts from one public file (`diesel.feed.url`, a private project, so it can stop). Without a price of the district the one of the state counts, then what the farmer last paid. Read the file only as a whole; never send the place of a farmer.
 
 ## Ask Agrivo (`ai`)
 

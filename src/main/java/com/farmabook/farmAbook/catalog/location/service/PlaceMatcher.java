@@ -1,4 +1,4 @@
-package com.farmabook.farmAbook.mandi.service;
+package com.farmabook.farmAbook.catalog.location.service;
 
 import java.util.List;
 import java.util.Locale;
@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Finds our states and districts by the names AGMARKNET uses, which are often spelled in another way. */
+/** Finds our states and districts by the names of public price lists, which are often spelled in another way. */
 public final class PlaceMatcher {
 
     /** Spellings that are too different to compare. */
@@ -22,25 +22,71 @@ public final class PlaceMatcher {
             "damandiu", "dadranagarhavelidamandiu");
 
     private static final Map<String, String> DISTRICTS = Map.ofEntries(
+            Map.entry("ahmednagar", "ahilyanagar"),
+            Map.entry("aizwal", "aizawl"),
+            Map.entry("allahabad", "prayagraj"),
+            Map.entry("amethicsmnagar", "amethi"),
+            Map.entry("anantapur", "ananthapuramu"),
             Map.entry("anupur", "anuppur"),
             Map.entry("badaun", "budaun"),
+            Map.entry("badgam", "budgam"),
+            Map.entry("baleshwar", "balasore"),
+            Map.entry("balodabazar", "balodabazarbhatapara"),
+            Map.entry("bangalore", "bengaluruurban"),
+            Map.entry("bangalorerural", "bengalururural"),
+            Map.entry("belgaum", "belagavi"),
+            Map.entry("bellary", "ballari"),
             Map.entry("chengalpet", "chengalpattu"),
+            Map.entry("cuddapah", "ysrkadapa"),
+            Map.entry("dantewada", "dakshinbastardantewada"),
             Map.entry("drbrakonaseema", "drbrambedkarkonaseema"),
+            Map.entry("eastchamparan", "purbichamparan"),
             Map.entry("eastchamparanmotihari", "purbichamparan"),
+            Map.entry("faizabad", "ayodhya"),
+            Map.entry("gulbarga", "kalaburagi"),
+            Map.entry("gurgaon", "gurugram"),
             Map.entry("hissar", "hisar"),
+            Map.entry("hoshangabad", "narmadapuram"),
+            Map.entry("jalor", "jalore"),
+            Map.entry("janjgir", "janjgirchampa"),
+            Map.entry("jayashankarbhupalpa", "jayashankarbhupalapally"),
+            Map.entry("kaimur", "kaimurbhabua"),
             Map.entry("kanker", "uttarbastarkanker"),
             Map.entry("kannuj", "kannauj"),
             Map.entry("kanpur", "kanpurnagar"),
+            Map.entry("kanpurrural", "kanpurdehat"),
+            Map.entry("kanpururban", "kanpurnagar"),
+            Map.entry("karimganj", "sribhumi"),
+            Map.entry("kashiramnagar", "kasganj"),
+            Map.entry("kawardha", "kabeerdham"),
             Map.entry("khandwa", "khandwaeastnimar"),
             Map.entry("khargone", "khargonewestnimar"),
             Map.entry("khiri", "kheri"),
+            Map.entry("komrambheemasifaba", "kumurambheemasifabad"),
+            Map.entry("koria", "korea"),
+            Map.entry("kutch", "kachchh"),
             Map.entry("lakhimpur", "kheri"),
+            Map.entry("lakhimpurkheri", "kheri"),
+            Map.entry("maunathbhanjan", "mau"),
             Map.entry("medinipure", "purbamedinipur"),
             Map.entry("medinipurw", "paschimmedinipur"),
             Map.entry("mewat", "nuh"),
+            Map.entry("muktsar", "srimuktsarsahib"),
+            Map.entry("mysore", "mysuru"),
             Map.entry("narsinghpur", "narsimhapur"),
+            Map.entry("nellore", "sripottisriramulunellore"),
             Map.entry("niwadi", "niwari"),
+            Map.entry("osmanabad", "dharashiv"),
+            Map.entry("pauri", "paurigarhwal"),
+            Map.entry("ramanagara", "bengalurusouth"),
+            Map.entry("saiha", "siaha"),
+            Map.entry("santravinagar", "bhadohi"),
+            Map.entry("seraikela", "saraikelakharsawan"),
+            Map.entry("shimoga", "shivamogga"),
             Map.entry("spsrnellore", "sripottisriramulunellore"),
+            Map.entry("trichy", "tiruchirappalli"),
+            Map.entry("tumkur", "tumakuru"),
+            Map.entry("tuticorin", "thoothukkudi"),
             Map.entry("westchamparan", "pashchimchamparan"));
 
     private PlaceMatcher() {

@@ -10,6 +10,8 @@ import com.farmabook.farmAbook.tractor.entity.Tractor;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
 import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
+import com.farmabook.farmAbook.tractor.entity.TractorExpense;
+import com.farmabook.farmAbook.tractor.entity.TractorFuelCheck;
 import com.farmabook.farmAbook.tractor.entity.TractorSchedule;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
 import com.farmabook.farmAbook.tractor.enums.EquipmentType;
@@ -18,14 +20,16 @@ import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorEquipmentRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorExpenseRepository;
+import com.farmabook.farmAbook.tractor.repository.TractorFuelCheckRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorScheduleRepository;
 import com.farmabook.farmAbook.tractor.service.TractorActivityService;
 import com.farmabook.farmAbook.tractor.service.TractorClientService;
 import com.farmabook.farmAbook.tractor.service.TractorEquipmentService;
 import com.farmabook.farmAbook.tractor.service.TractorExpenseService;
+import com.farmabook.farmAbook.tractor.service.TractorFuelService;
 import com.farmabook.farmAbook.tractor.service.TractorService;
-import com.farmabook.farmAbook.tractor.service.impl.DieselRateServiceImpl;
+import com.farmabook.farmAbook.tractor.service.DieselPriceStore;
 import com.farmabook.farmAbook.tractor.service.impl.TractorScheduleServiceImpl;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -54,14 +58,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Farmer 1 owns tractor 10, client 11, activity 12, schedule 13 and equipment OWN_TOOL.
+ * Farmer 1 owns tractor 10, client 11, activity 12, schedule 13, expense 14 and equipment OWN_TOOL.
  * Farmer 2 owns tractor 20, client 21 and equipment OTHER_TOOL.
  */
 @WebMvcTest({TractorController.class, TractorActivityController.class, TractorClientController.class,
-        TractorExpenseController.class, TractorScheduleController.class, TractorEquipmentController.class})
+        TractorExpenseController.class, TractorScheduleController.class, TractorEquipmentController.class,
+        TractorFuelController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, FarmerAccessService.class,
         TractorService.class, TractorActivityService.class, TractorClientService.class, TractorExpenseService.class,
-        TractorScheduleServiceImpl.class, DieselRateServiceImpl.class, TractorEquipmentService.class})
+        TractorScheduleServiceImpl.class, TractorFuelService.class, TractorEquipmentService.class})
 class TractorOwnershipTest {
 
     private static final UUID OWNER = UUID.randomUUID();
@@ -79,6 +84,8 @@ class TractorOwnershipTest {
     @MockitoBean private TractorExpenseRepository expenseRepository;
     @MockitoBean private TractorScheduleRepository scheduleRepository;
     @MockitoBean private TractorEquipmentRepository equipmentRepository;
+    @MockitoBean private DieselPriceStore dieselPrices;
+    @MockitoBean private TractorFuelCheckRepository checkRepository;
 
     @BeforeEach
     void setUp() {
@@ -97,6 +104,16 @@ class TractorOwnershipTest {
         activity.setTractor(tractor);
         activity.setAmountEarned(100.0);
         when(activityRepository.findById(12L)).thenReturn(Optional.of(activity));
+
+        TractorFuelCheck check = new TractorFuelCheck();
+        check.setTractor(tractor);
+        when(checkRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000005"))).thenReturn(Optional.of(check));
+
+        TractorExpense expense = new TractorExpense();
+        expense.setId(14L);
+        expense.setFarmer(owner);
+        expense.setType("Fuel");
+        when(expenseRepository.findById(14L)).thenReturn(Optional.of(expense));
 
         TractorSchedule schedule = new TractorSchedule();
         schedule.setId(13L);
@@ -145,6 +162,11 @@ class TractorOwnershipTest {
             PUT    | /api/tractor-equipment/00000000-0000-0000-0000-000000000001         | body
             DELETE | /api/tractor-equipment/00000000-0000-0000-0000-000000000001         |
             PUT    | /api/tractor-activities/12/equipment                                | body
+            PUT    | /api/tractor-activities/12/fuel                                     | body
+            GET    | /api/tractor-fuel?tractorId=10                                      |
+            POST   | /api/tractor-fuel/checks                                            | body
+            DELETE | /api/tractor-fuel/checks/00000000-0000-0000-0000-000000000005       |
+            PUT    | /api/tractor-fuel/purchases/14                                      | body
             """)
     void ownerIsAllowedAndOtherFarmerIsForbidden(String method, String url, String body) throws Exception {
         String json = body == null ? null : json(1, 10, 11, url.contains("equipment/") ? "PLOUGH" : "FUEL");
@@ -199,6 +221,8 @@ class TractorOwnershipTest {
         verify(clientRepository, never()).save(any());
         verify(clientRepository, never()).delete(any());
         verify(expenseRepository, never()).save(any());
+        verify(checkRepository, never()).save(any());
+        verify(checkRepository, never()).delete(any());
         verify(scheduleRepository, never()).save(any());
     }
 
@@ -214,7 +238,7 @@ class TractorOwnershipTest {
     // One body with the fields every create endpoint needs; unknown fields are ignored
     private String json(long farmerId, long tractorId, long clientId, String type) {
         return """
-                {"farmerId":%d,"tractorId":%d,"clientId":%d,"name":"Test","type":"%s","cost":10,
+                {"farmerId":%d,"tractorId":%d,"clientId":%d,"name":"Test","type":"%s","cost":10,"litres":2,"kind":"LOST",
                  "amountEarned":100,"area":1,"areaUnit":"ACRE","ratePerAcre":10,"jobType":"PLOUGH",
                  "scheduleDateTime":"2026-12-22T10:00:00"}
                 """.formatted(farmerId, tractorId, clientId, type);

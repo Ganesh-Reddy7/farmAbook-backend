@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.tractor.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -11,6 +12,7 @@ public class ClientActivitySummaryDTO {
     private double totalAmountRemaining;
     private double totalAmountToBeReceived;
     private double totalAcres;
+    private BigDecimal totalFuelCost; // of the jobs whose diesel was noted
 
     // Status-wise grouping: PENDING, PARTIALLY_PAID, PAID
     private Map<String, List<TractorActivityDTO>> statusWise;
@@ -55,6 +57,14 @@ public class ClientActivitySummaryDTO {
 
     public void setStatusWise(Map<String, List<TractorActivityDTO>> statusWise) {
         this.statusWise = statusWise;
+    }
+
+    public BigDecimal getTotalFuelCost() {
+        return totalFuelCost;
+    }
+
+    public void setTotalFuelCost(BigDecimal totalFuelCost) {
+        this.totalFuelCost = totalFuelCost;
     }
 
     public double getTotalAcres() {

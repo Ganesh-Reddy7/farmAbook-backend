@@ -6,6 +6,7 @@ import com.farmabook.farmAbook.tractor.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 @Data
@@ -60,6 +61,14 @@ public class TractorActivity {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    /** Diesel the job used, if noted. Not an expense: that was counted when the diesel was bought. */
+    @Column(name = "fuel_litres", precision = 8, scale = 2)
+    private BigDecimal fuelLitres;
+
+    /** What {@link #fuelLitres} cost at the price of the day. */
+    @Column(name = "fuel_cost", precision = 12, scale = 2)
+    private BigDecimal fuelCost;
 
     @ManyToOne
     @JoinColumn(name = "client_id")

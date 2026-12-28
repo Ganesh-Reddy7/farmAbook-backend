@@ -14,7 +14,7 @@ import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorScheduleRepository;
-import com.farmabook.farmAbook.tractor.service.DieselRateService;
+import com.farmabook.farmAbook.tractor.service.TractorFuelService;
 import com.farmabook.farmAbook.tractor.service.TractorEquipmentService;
 import com.farmabook.farmAbook.tractor.service.TractorScheduleService;
 
@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -37,10 +38,9 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
     private final TractorScheduleRepository repository;
     private  final TractorClientRepository clientRepository;
     private final TractorRepository tractorRepository;
-    private final DieselRateService dieselRateService;
+    private final TractorFuelService fuelService;
     private final FarmerAccessService farmerAccessService;
     private final TractorEquipmentService equipmentService;
-    private static final BigDecimal FUEL_PER_ACRE = BigDecimal.valueOf(3);
 
     @Override
     public void createSchedule(UUID userId, CreateScheduleRequest request) {
@@ -57,9 +57,8 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
         );
 
         BigDecimal expectedJobCost = acres.multiply(request.getRatePerAcre());
-        BigDecimal expectedFuelLitres = acres.multiply(FUEL_PER_ACRE);
-        BigDecimal dieselRate = dieselRateService.getDieselRatePerLitre();
-        BigDecimal expectedFuelCost = expectedFuelLitres.multiply(dieselRate);
+        BigDecimal expectedFuelLitres = fuelService.expectedLitres(request.getFarmerId(), request.getTractorId(),
+                equipment == null ? null : equipment.getType(), acres);
 
         TractorClient client = clientRepository.findById(request.getClientId())
                 .orElseThrow(() -> new EntityNotFoundException("Client not found"));
@@ -96,7 +95,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
         schedule.setExpectedJobCost(expectedJobCost);
         schedule.setExpectedFuelLitres(expectedFuelLitres);
-        schedule.setExpectedFuelCost(expectedFuelCost);
+        schedule.setExpectedFuelCost(costOf(expectedFuelLitres, fuelService.priceFor(request.getFarmerId()).perLitre()));
 
         schedule.setPriorityOrder(request.getPriorityOrder());
         schedule.setNotes(request.getNotes());
@@ -108,11 +107,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
     @Override
     public List<TractorScheduleResponse> getSchedulesByFarmer(UUID userId, Long farmerId) {
-        farmerAccessService.requireOwnFarmer(userId, farmerId);
-        return repository.findByFarmerIdOrderByScheduleDateTimeAsc(farmerId)
-                .stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+        return getSchedulesByFarmer(userId, farmerId, null);
     }
 
     @Override
@@ -124,8 +119,9 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
         } else {
             schedules = repository.findByFarmerIdOrderByScheduleDateTimeAsc(farmerId);
         }
+        BigDecimal dieselPrice = fuelService.priceFor(farmerId).perLitre();
         return schedules.stream()
-                .map(this::mapToResponse)
+                .map(s -> mapToResponse(s, dieselPrice))
                 .collect(Collectors.toList());
     }
 
@@ -163,12 +159,15 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
         };
     }
 
+    private static BigDecimal costOf(BigDecimal litres, BigDecimal price) {
+        return litres == null ? null : litres.multiply(price).setScale(2, RoundingMode.HALF_UP);
+    }
+
     private TractorScheduleResponse mapToResponse(TractorSchedule s) {
+        return mapToResponse(s, fuelService.priceFor(s.getFarmerId()).perLitre());
+    }
 
-        BigDecimal dieselRate = dieselRateService.getDieselRatePerLitre();
-
-        BigDecimal expectedFuelCost = s.getExpectedFuelLitres()
-                .multiply(dieselRate);
+    private TractorScheduleResponse mapToResponse(TractorSchedule s, BigDecimal dieselPrice) {
 
         var response = TractorScheduleResponse.builder()
                 .id(s.getId())
@@ -188,7 +187,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
                 .expectedJobCost(s.getExpectedJobCost())
                 .expectedFuelLitres(s.getExpectedFuelLitres())
-                .expectedFuelCost(expectedFuelCost)
+                .expectedFuelCost(costOf(s.getExpectedFuelLitres(), dieselPrice))
                 .elapsedSeconds(elapsedSeconds(s));
         TractorEquipment equipment = s.getEquipment();
         if (equipment != null) {

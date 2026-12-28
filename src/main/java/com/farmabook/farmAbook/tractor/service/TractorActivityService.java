@@ -21,11 +21,13 @@ import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import java.util.ArrayList;
 import java.time.Month;
 import java.util.Map;
+import java.util.Objects;
 import java.time.format.TextStyle;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -41,19 +43,22 @@ public class TractorActivityService {
     private final FarmerAccessService farmerAccessService;
     private final TractorClientRepository clientRepository;
     private final TractorEquipmentService equipmentService;
+    private final TractorFuelService fuelService;
 
     public TractorActivityService(
             TractorActivityRepository activityRepository,
             TractorRepository tractorRepository,
             FarmerAccessService farmerAccessService,
             TractorClientRepository clientRepository,
-            TractorEquipmentService equipmentService
+            TractorEquipmentService equipmentService,
+            TractorFuelService fuelService
     ) {
         this.activityRepository = activityRepository;
         this.tractorRepository = tractorRepository;
         this.farmerAccessService = farmerAccessService;
         this.clientRepository = clientRepository;
         this.equipmentService = equipmentService;
+        this.fuelService = fuelService;
     }
 
     private Tractor getOwnedTractor(UUID userId, Long id) {
@@ -96,6 +101,7 @@ public class TractorActivityService {
         activity.setAcresWorked(dto.getAcresWorked());
         activity.setAmountEarned(dto.getAmountEarned());
         activity.setNotes(dto.getNotes());
+        fuelService.note(activity, dto.getFuelLitres());
 
         if (dto.getClientId() != null) {
             TractorClient client = getOwnedClient(userId, dto.getClientId());
@@ -158,6 +164,13 @@ public class TractorActivityService {
             throw new BusinessRuleException("Choose a tractor or equipment");
         }
         activity.setEquipment(equipment);
+        activityRepository.save(activity);
+    }
+
+    /** Sets, corrects or clears the diesel of a saved return. */
+    public void setFuel(UUID userId, Long activityId, BigDecimal litres) {
+        TractorActivity activity = getOwnedActivity(userId, activityId);
+        fuelService.note(activity, litres);
         activityRepository.save(activity);
     }
 
@@ -226,6 +239,7 @@ public class TractorActivityService {
         summary.setTotalAmountRemaining(totalAmountRemaining);
         summary.setTotalAmountToBeReceived(totalAmountToBeReceived);
         summary.setTotalAcres(totalAcres);
+        summary.setTotalFuelCost(totalFuelCost(activities));
         summary.setStatusWise(statusWise);
 
         return summary;
@@ -339,10 +353,16 @@ public class TractorActivityService {
         summary.setTotalAmountToBeReceived(totalAmountToBeReceived);
         summary.setTotalAmountRemaining(totalAmountRemaining);
         summary.setTotalAcres(totalAcres);
+        summary.setTotalFuelCost(totalFuelCost(activities));
         summary.setActivities(activityDTOs);
         summary.setStatusWise(statusWise);
 
         return summary;
+    }
+
+    private static BigDecimal totalFuelCost(List<TractorActivity> activities) {
+        return activities.stream().map(TractorActivity::getFuelCost).filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     // ✅ Convert Entity → DTO
@@ -362,6 +382,8 @@ public class TractorActivityService {
         dto.setAmountRemaining(activity.getAmountRemaining());
         dto.setPaymentStatus(activity.getPaymentStatus().name());
         dto.setNotes(activity.getNotes());
+        dto.setFuelLitres(activity.getFuelLitres());
+        dto.setFuelCost(activity.getFuelCost());
         return dto;
     }
 }

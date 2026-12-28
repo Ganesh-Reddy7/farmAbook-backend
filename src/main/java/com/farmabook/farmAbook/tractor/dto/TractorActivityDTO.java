@@ -4,7 +4,11 @@ import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
 import com.farmabook.farmAbook.tractor.enums.EquipmentType;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 import java.time.LocalTime;
@@ -27,6 +31,11 @@ public class TractorActivityDTO {
     private String paymentStatus;
     private String notes;
     private Long clientId; // ✅ optional
+    @DecimalMin("0.01")
+    @DecimalMax("1000")
+    private BigDecimal fuelLitres; // diesel the job used, optional
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal fuelCost;
 
     // --- Getters and Setters ---
     public Long getId() { return id; }
@@ -70,6 +79,13 @@ public class TractorActivityDTO {
 
     public Long getClientId() { return clientId; }
     public void setClientId(Long clientId) { this.clientId = clientId; }
+
+    public BigDecimal getFuelLitres() { return fuelLitres; }
+    public void setFuelLitres(BigDecimal fuelLitres) { this.fuelLitres = fuelLitres; }
+
+    public BigDecimal getFuelCost() { return fuelCost; }
+
+    public void setFuelCost(BigDecimal fuelCost) { this.fuelCost = fuelCost; }
 
     public UUID getEquipmentId() { return equipmentId; }
     public void setEquipmentId(UUID equipmentId) { this.equipmentId = equipmentId; }

@@ -60,6 +60,13 @@ mandi:
     api-key: ${DATA_GOV_API_KEY:}
     every: PT2H
 
+diesel:
+  feed:
+    # Diesel prices of the day for all districts. A free public file without a key, made by a private project from
+    # businesstoday.in. Leave it empty to work without: then the price a farmer last paid is used.
+    url: ${DIESEL_PRICE_URL:https://raw.githubusercontent.com/SHN2004/OpenFuel/main/prices.json}
+    every: PT6H
+
 ai:
   # Finds the topic of a farmer's question. Runs on our own computer: https://ollama.com
   ollama:

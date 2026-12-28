@@ -104,7 +104,8 @@ public class TractorEquipmentService {
         return new EquipmentDTO(e.getId(), e.getType(), e.getName(), e.getPurchaseDate(), e.getPurchaseCost(),
                 work == null ? 0 : work.getJobs(), work == null ? 0 : work.getRentals(),
                 rounded(work == null ? 0 : work.getAcres()), rounded(returns), rounded(received),
-                rounded(returns - received), rounded(cost));
+                rounded(returns - received), rounded(cost),
+                work == null ? 0 : work.getFuelJobs(), work == null ? BigDecimal.ZERO : work.getFuelCost());
     }
 
     // Returns and expenses are stored as doubles

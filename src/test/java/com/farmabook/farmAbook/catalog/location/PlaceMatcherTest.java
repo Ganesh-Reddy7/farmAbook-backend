@@ -1,6 +1,6 @@
-package com.farmabook.farmAbook.mandi;
+package com.farmabook.farmAbook.catalog.location;
 
-import com.farmabook.farmAbook.mandi.service.PlaceMatcher;
+import com.farmabook.farmAbook.catalog.location.service.PlaceMatcher;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

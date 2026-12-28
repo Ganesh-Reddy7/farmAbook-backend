@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.tractor.service;
 
 import com.farmabook.farmAbook.common.exception.BusinessRuleException;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
+import com.farmabook.farmAbook.tractor.dto.DieselPriceDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
 import com.farmabook.farmAbook.tractor.entity.TractorSchedule;
 import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
@@ -30,16 +31,16 @@ import static org.mockito.Mockito.when;
 class TractorJobClockTest {
 
     private final TractorScheduleRepository repository = mock(TractorScheduleRepository.class);
-    private final DieselRateService diesel = mock(DieselRateService.class);
+    private final TractorFuelService fuel = mock(TractorFuelService.class);
     private final TractorScheduleServiceImpl service = new TractorScheduleServiceImpl(
-            repository, null, null, diesel, mock(FarmerAccessService.class), null);
+            repository, null, null, fuel, mock(FarmerAccessService.class), null);
     private final TractorSchedule job = new TractorSchedule();
 
     @BeforeEach
     void setUp() {
         job.setId(1L);
         job.setExpectedFuelLitres(BigDecimal.ONE);
-        when(diesel.getDieselRatePerLitre()).thenReturn(BigDecimal.TEN);
+        when(fuel.priceFor(any())).thenReturn(new DieselPriceDTO(BigDecimal.TEN, DieselPriceDTO.Source.USUAL, null, null));
         when(repository.findById(1L)).thenReturn(Optional.of(job));
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
     }

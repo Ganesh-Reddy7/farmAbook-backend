@@ -381,7 +381,7 @@ class AiChatApiTest {
     }
 
     private EquipmentDTO tool(UUID id, EquipmentType type) {
-        return new EquipmentDTO(id, type, null, null, null, 0, 0, null, null, null, null, null);
+        return new EquipmentDTO(id, type, null, null, null, 0, 0, null, null, null, null, null, 0, null);
     }
 
     private CommodityPriceDTO price(String name, UUID crop, boolean followed) {
