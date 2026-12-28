@@ -184,6 +184,15 @@ class MarketFlowTest {
         assertThat(detail.at("/order/amount").decimalValue()).isEqualByComparingTo("38000");
         assertThat(left(a)).isEqualByComparingTo("10");
         assertThat(ok(anil, "GET", "/offers?side=SELLING", null).at("/items/0/status").asText()).isEqualTo("ACCEPTED");
+        assertThat(ok(anil, "GET", "/offers?side=SELLING&status=ACCEPTED,EXPIRED", null).at("/items")).hasSize(1);
+        assertThat(ok(buyer, "GET", "/offers?side=BUYING&status=PENDING", null).at("/items")).isEmpty();
+        assertThat(ok(anil, "GET", "/orders?side=SELLING&status=AWAITING_PAYMENT", null).at("/items")).hasSize(1);
+        assertThat(ok(anil, "GET", "/orders?side=SELLING&status=COMPLETED", null).at("/items")).isEmpty();
+        assertThat(ok(buyer, "GET", "/orders?side=BUYING&status=AWAITING_PAYMENT,PAID", null).at("/items")).hasSize(1);
+        assertThat(ok(bala, "GET", "/orders?side=SELLING&status=AWAITING_PAYMENT", null).at("/items")).as("of others").isEmpty();
+        assertThat(ok(anil, "GET", "/listings/mine?status=ACTIVE", null).at("/items")).hasSize(1);
+        assertThat(ok(anil, "GET", "/listings/mine?status=PAUSED,CLOSED", null).at("/items")).isEmpty();
+        assertThat(call(anil, "GET", "/orders?side=SELLING&status=NONE", null)).as("unknown status").isEqualTo(400);
     }
 
     @Test
@@ -336,6 +345,8 @@ class MarketFlowTest {
         ok(anil, "POST", "/samples/" + second + "/decline", null);
         JsonNode declined = ok(anil, "GET", "/samples?side=SELLING", null).at("/items/0");
         assertThat(declined.at("/status").asText()).isEqualTo("DECLINED");
+        assertThat(ok(anil, "GET", "/samples?side=SELLING&status=SENT", null).at("/items")).hasSize(1);
+        assertThat(ok(buyer, "GET", "/samples?side=BUYING&status=REQUESTED", null).at("/items")).isEmpty();
         assertThat(declined.at("/buyerPhone").isNull()).isTrue();
         assertThat(declined.at("/address").isNull()).isTrue();
     }

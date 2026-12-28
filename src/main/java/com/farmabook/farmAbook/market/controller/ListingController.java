@@ -13,6 +13,7 @@ import com.farmabook.farmAbook.market.dto.ListingStatusRequestDTO;
 import com.farmabook.farmAbook.market.dto.PageDTO;
 import com.farmabook.farmAbook.market.dto.PriceSuggestionDTO;
 import com.farmabook.farmAbook.market.enums.ListingSort;
+import com.farmabook.farmAbook.market.enums.ListingStatus;
 import com.farmabook.farmAbook.market.enums.QualityGrade;
 import com.farmabook.farmAbook.market.service.ListingService;
 import com.farmabook.farmAbook.market.service.PriceSuggestionService;
@@ -78,8 +79,9 @@ public class ListingController {
 
     @GetMapping("/listings/mine")
     public ResponseEntity<ApiResponse<PageDTO<ListingDTO>>> getMine(
-            @AuthenticationPrincipal UUID userId, @RequestParam(defaultValue = "0") int page) {
-        return ApiResponseUtil.success("Listings fetched successfully", listingService.getMine(userId, page));
+            @AuthenticationPrincipal UUID userId, @RequestParam(required = false) List<ListingStatus> status,
+            @RequestParam(defaultValue = "0") int page) {
+        return ApiResponseUtil.success("Listings fetched successfully", listingService.getMine(userId, status, page));
     }
 
     @GetMapping("/listings/{listingId}")

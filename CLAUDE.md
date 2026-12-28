@@ -50,6 +50,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Quantities are in quintals, prices in rupees per quintal.
 - `OrderPlacementService` creates orders, `OrderFlowService` moves them. Every step locks the order row first and checks its status; keep it that way. Lock listings only through `MarketListingRepository.lockAll`.
 - Ordering takes the quantity off the listing at once; declined, cancelled and expired items put it back.
+- The lists `/orders`, `/offers`, `/samples` and `/listings/mine` take an optional `status` (one or more, separated by commas). Without it they send everything.
 - `QUALITY_INSPECTOR` may only use the inspection endpoints of `/api/market/admin`; the rest needs `ADMIN`. Staff roles (`Role.STAFF`) are given in the database and must never be selectable.
 - `market_inspections` keeps every finished inspection as it was that day. A listing only has the result for its present quality; when that changes its report photo becomes `PAST_INSPECTION` and is not deleted.
 - Addresses of buyers are one text that ends with the pincode; `FullAddress.require` checks it before it is saved or used.

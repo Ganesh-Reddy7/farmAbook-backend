@@ -174,8 +174,10 @@ public class ListingService {
     }
 
     @Transactional(readOnly = true)
-    public PageDTO<ListingDTO> getMine(UUID userId, int page) {
-        Specification<MarketListing> mine = (l, q, cb) -> cb.equal(l.get("seller").get("userId"), userId);
+    public PageDTO<ListingDTO> getMine(UUID userId, List<ListingStatus> status, int page) {
+        List<ListingStatus> wanted = EnumFilter.orAll(status, ListingStatus.class);
+        Specification<MarketListing> mine = (l, q, cb) -> cb.and(
+                cb.equal(l.get("seller").get("userId"), userId), l.get("status").in(wanted));
         return toPage(listingRepository.findAll(mine,
                 PageRequest.of(page, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt"))));
     }

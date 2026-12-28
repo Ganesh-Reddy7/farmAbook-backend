@@ -12,6 +12,7 @@ import com.farmabook.farmAbook.market.dto.QuoteDTO;
 import com.farmabook.farmAbook.market.dto.QuoteRequestDTO;
 import com.farmabook.farmAbook.market.dto.RatingRequestDTO;
 import com.farmabook.farmAbook.market.dto.ShipmentRequestDTO;
+import com.farmabook.farmAbook.market.enums.OrderStatus;
 import com.farmabook.farmAbook.market.enums.TradeSide;
 import com.farmabook.farmAbook.market.service.OrderFlowService;
 import com.farmabook.farmAbook.market.service.OrderPlacementService;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/market/orders")
@@ -63,8 +65,8 @@ public class OrderController {
     @GetMapping
     public ResponseEntity<ApiResponse<PageDTO<OrderSummaryDTO>>> getMine(
             @AuthenticationPrincipal UUID userId, @RequestParam TradeSide side,
-            @RequestParam(defaultValue = "0") int page) {
-        return ApiResponseUtil.success("Orders fetched successfully", queryService.getMine(userId, side, page));
+            @RequestParam(required = false) List<OrderStatus> status, @RequestParam(defaultValue = "0") int page) {
+        return ApiResponseUtil.success("Orders fetched successfully", queryService.getMine(userId, side, status, page));
     }
 
     @GetMapping("/{orderId}")

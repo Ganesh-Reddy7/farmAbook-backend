@@ -23,14 +23,17 @@ import java.util.UUID;
 public interface MarketOrderRepository extends JpaRepository<MarketOrder, UUID> {
 
     @EntityGraph(attributePaths = {"buyer", "crop", "state"})
-    Page<MarketOrder> findByBuyer_UserIdOrderByCreatedAtDesc(UUID buyerId, Pageable pageable);
+    Page<MarketOrder> findByBuyer_UserIdAndStatusInOrderByCreatedAtDesc(
+            UUID buyerId, Collection<OrderStatus> statuses, Pageable pageable);
 
     @EntityGraph(attributePaths = {"buyer", "crop", "state"})
     @Query("""
             select o from MarketOrder o
-            where exists (select 1 from MarketOrderItem i where i.order = o and i.seller.userId = :sellerId)
+            where o.status in :statuses
+              and exists (select 1 from MarketOrderItem i where i.order = o and i.seller.userId = :sellerId)
             order by o.createdAt desc""")
-    Page<MarketOrder> findBySeller(@Param("sellerId") UUID sellerId, Pageable pageable);
+    Page<MarketOrder> findBySeller(@Param("sellerId") UUID sellerId,
+                                   @Param("statuses") Collection<OrderStatus> statuses, Pageable pageable);
 
     @EntityGraph(attributePaths = {"buyer", "crop", "state"})
     Page<MarketOrder> findByStatusInOrderByUpdatedAtAsc(Collection<OrderStatus> statuses, Pageable pageable);

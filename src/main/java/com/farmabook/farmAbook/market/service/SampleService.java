@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.List;
 
 /** Buyers can ask for a sample before they order a large quantity. */
 @Service
@@ -77,12 +78,14 @@ public class SampleService {
     }
 
     @Transactional(readOnly = true)
-    public PageDTO<SampleDTO> getMine(UUID userId, TradeSide side, int page) {
+    public PageDTO<SampleDTO> getMine(UUID userId, TradeSide side, List<SampleStatus> status, int page) {
         Pageable pageable = PageRequest.of(page, 20);
+        List<SampleStatus> wanted = EnumFilter.orAll(status, SampleStatus.class);
         boolean selling = side == TradeSide.SELLING;
         return PageDTO.of(selling
-                ? sampleRepository.findByListing_Seller_UserIdOrderByCreatedAtDesc(userId, pageable)
-                : sampleRepository.findByBuyer_UserIdOrderByCreatedAtDesc(userId, pageable), s -> toDTO(s, selling));
+                ? sampleRepository.findByListing_Seller_UserIdAndStatusInOrderByCreatedAtDesc(userId, wanted, pageable)
+                : sampleRepository.findByBuyer_UserIdAndStatusInOrderByCreatedAtDesc(userId, wanted, pageable),
+                s -> toDTO(s, selling));
     }
 
     /** Until the farmer has answered, a corrected address of the buyer counts. */

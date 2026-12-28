@@ -9,14 +9,17 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;
+import java.util.Collection;
 
 public interface MarketSampleRepository extends JpaRepository<MarketSample, UUID> {
 
     @EntityGraph(attributePaths = {"buyer", "listing.seller", "listing.crop", "listing.district", "listing.state"})
-    Page<MarketSample> findByBuyer_UserIdOrderByCreatedAtDesc(UUID buyerId, Pageable pageable);
+    Page<MarketSample> findByBuyer_UserIdAndStatusInOrderByCreatedAtDesc(
+            UUID buyerId, Collection<SampleStatus> statuses, Pageable pageable);
 
     @EntityGraph(attributePaths = {"buyer", "listing.seller", "listing.crop", "listing.district", "listing.state"})
-    Page<MarketSample> findByListing_Seller_UserIdOrderByCreatedAtDesc(UUID sellerId, Pageable pageable);
+    Page<MarketSample> findByListing_Seller_UserIdAndStatusInOrderByCreatedAtDesc(
+            UUID sellerId, Collection<SampleStatus> statuses, Pageable pageable);
 
     boolean existsByListing_IdAndBuyer_UserIdAndStatus(UUID listingId, UUID buyerId, SampleStatus status);
 }

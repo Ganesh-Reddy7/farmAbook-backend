@@ -7,6 +7,8 @@ import com.farmabook.farmAbook.market.dto.OfferDTO;
 import com.farmabook.farmAbook.market.dto.OfferRequestDTO;
 import com.farmabook.farmAbook.market.dto.PageDTO;
 import com.farmabook.farmAbook.market.dto.SampleDTO;
+import com.farmabook.farmAbook.market.enums.OfferStatus;
+import com.farmabook.farmAbook.market.enums.SampleStatus;
 import com.farmabook.farmAbook.market.enums.TradeSide;
 import com.farmabook.farmAbook.market.service.OfferService;
 import com.farmabook.farmAbook.market.service.SampleService;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/market")
@@ -47,8 +50,8 @@ public class OfferController {
     @GetMapping("/offers")
     public ResponseEntity<ApiResponse<PageDTO<OfferDTO>>> getMine(
             @AuthenticationPrincipal UUID userId, @RequestParam TradeSide side,
-            @RequestParam(defaultValue = "0") int page) {
-        return ApiResponseUtil.success("Offers fetched successfully", offerService.getMine(userId, side, page));
+            @RequestParam(required = false) List<OfferStatus> status, @RequestParam(defaultValue = "0") int page) {
+        return ApiResponseUtil.success("Offers fetched successfully", offerService.getMine(userId, side, status, page));
     }
 
     /** Answers with the id of the new order. */
@@ -86,8 +89,8 @@ public class OfferController {
     @GetMapping("/samples")
     public ResponseEntity<ApiResponse<PageDTO<SampleDTO>>> getSamples(
             @AuthenticationPrincipal UUID userId, @RequestParam TradeSide side,
-            @RequestParam(defaultValue = "0") int page) {
-        return ApiResponseUtil.success("Samples fetched successfully", sampleService.getMine(userId, side, page));
+            @RequestParam(required = false) List<SampleStatus> status, @RequestParam(defaultValue = "0") int page) {
+        return ApiResponseUtil.success("Samples fetched successfully", sampleService.getMine(userId, side, status, page));
     }
 
     @PostMapping("/samples/{sampleId}/sent")

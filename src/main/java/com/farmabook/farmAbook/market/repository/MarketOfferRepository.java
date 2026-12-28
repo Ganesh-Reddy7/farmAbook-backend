@@ -21,10 +21,12 @@ import java.util.UUID;
 public interface MarketOfferRepository extends JpaRepository<MarketOffer, UUID> {
 
     @EntityGraph(attributePaths = {"buyer", "listing.seller", "listing.crop", "listing.district", "listing.state"})
-    Page<MarketOffer> findByBuyer_UserIdOrderByCreatedAtDesc(UUID buyerId, Pageable pageable);
+    Page<MarketOffer> findByBuyer_UserIdAndStatusInOrderByCreatedAtDesc(
+            UUID buyerId, Collection<OfferStatus> statuses, Pageable pageable);
 
     @EntityGraph(attributePaths = {"buyer", "listing.seller", "listing.crop", "listing.district", "listing.state"})
-    Page<MarketOffer> findByListing_Seller_UserIdOrderByCreatedAtDesc(UUID sellerId, Pageable pageable);
+    Page<MarketOffer> findByListing_Seller_UserIdAndStatusInOrderByCreatedAtDesc(
+            UUID sellerId, Collection<OfferStatus> statuses, Pageable pageable);
 
     boolean existsByListing_IdAndBuyer_UserIdAndStatusIn(UUID listingId, UUID buyerId, Collection<OfferStatus> statuses);
 

@@ -79,11 +79,12 @@ public class OfferService {
     }
 
     @Transactional(readOnly = true)
-    public PageDTO<OfferDTO> getMine(UUID userId, TradeSide side, int page) {
+    public PageDTO<OfferDTO> getMine(UUID userId, TradeSide side, List<OfferStatus> status, int page) {
         Pageable pageable = PageRequest.of(page, 20);
+        List<OfferStatus> wanted = EnumFilter.orAll(status, OfferStatus.class);
         return PageDTO.of(side == TradeSide.BUYING
-                ? offerRepository.findByBuyer_UserIdOrderByCreatedAtDesc(userId, pageable)
-                : offerRepository.findByListing_Seller_UserIdOrderByCreatedAtDesc(userId, pageable), this::toDTO);
+                ? offerRepository.findByBuyer_UserIdAndStatusInOrderByCreatedAtDesc(userId, wanted, pageable)
+                : offerRepository.findByListing_Seller_UserIdAndStatusInOrderByCreatedAtDesc(userId, wanted, pageable), this::toDTO);
     }
 
     /** Accepts the last price named by the other side and turns the offer into an order. Returns the order's id. */

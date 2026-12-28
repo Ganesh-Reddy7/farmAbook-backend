@@ -77,12 +77,14 @@ public class OrderQueryService {
     }
 
     @Transactional(readOnly = true)
-    public PageDTO<OrderSummaryDTO> getMine(UUID userId, TradeSide side, int page) {
+    public PageDTO<OrderSummaryDTO> getMine(UUID userId, TradeSide side, List<OrderStatus> status, int page) {
         Pageable pageable = PageRequest.of(page, 20);
+        List<OrderStatus> wanted = EnumFilter.orAll(status, OrderStatus.class);
         return side == TradeSide.BUYING
-                ? PageDTO.of(orderRepository.findByBuyer_UserIdOrderByCreatedAtDesc(userId, pageable),
+                ? PageDTO.of(orderRepository.findByBuyer_UserIdAndStatusInOrderByCreatedAtDesc(userId, wanted, pageable),
                         o -> toSummary(o, o.getItems(), null))
-                : PageDTO.of(orderRepository.findBySeller(userId, pageable), o -> toSummary(o, itemsOf(o, userId), userId));
+                : PageDTO.of(orderRepository.findBySeller(userId, wanted, pageable),
+                        o -> toSummary(o, itemsOf(o, userId), userId));
     }
 
     @Transactional(readOnly = true)
