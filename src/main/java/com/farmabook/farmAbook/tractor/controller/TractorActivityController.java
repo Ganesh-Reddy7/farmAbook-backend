@@ -1,11 +1,15 @@
 package com.farmabook.farmAbook.tractor.controller;
 
 import com.farmabook.farmAbook.tractor.dto.ActivityTrendRangeResponse;
+import com.farmabook.farmAbook.common.dto.ApiResponse;
+import com.farmabook.farmAbook.common.util.ApiResponseUtil;
+import com.farmabook.farmAbook.tractor.dto.ActivityEquipmentDTO;
 import com.farmabook.farmAbook.tractor.dto.ClientActivitySummaryDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
 import com.farmabook.farmAbook.tractor.service.TractorActivityService;
 
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -39,6 +43,14 @@ public class TractorActivityController {
     ) {
         TractorActivity updated = activityService.addPayment(userId, activityId, paymentAmount);
         return ResponseEntity.ok(activityService.toDTO(updated));
+    }
+
+    /** Sets, changes or clears the equipment of a saved return. */
+    @PutMapping("/{id}/equipment")
+    public ResponseEntity<ApiResponse<Void>> setEquipment(
+            @AuthenticationPrincipal UUID userId, @PathVariable Long id, @RequestBody @Valid ActivityEquipmentDTO dto) {
+        activityService.setEquipment(userId, id, dto.equipmentId());
+        return ApiResponseUtil.success("Equipment changed", null);
     }
 
     // 3️⃣ Get activities for a given tractor

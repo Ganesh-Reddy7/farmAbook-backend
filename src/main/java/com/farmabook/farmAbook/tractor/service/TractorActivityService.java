@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.tractor.service;
 
+import com.farmabook.farmAbook.common.exception.BusinessRuleException;
 import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
@@ -11,6 +12,7 @@ import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
+import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
 import com.farmabook.farmAbook.tractor.enums.PaymentStatus;
 import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
@@ -38,17 +40,20 @@ public class TractorActivityService {
     private final TractorRepository tractorRepository;
     private final FarmerAccessService farmerAccessService;
     private final TractorClientRepository clientRepository;
+    private final TractorEquipmentService equipmentService;
 
     public TractorActivityService(
             TractorActivityRepository activityRepository,
             TractorRepository tractorRepository,
             FarmerAccessService farmerAccessService,
-            TractorClientRepository clientRepository
+            TractorClientRepository clientRepository,
+            TractorEquipmentService equipmentService
     ) {
         this.activityRepository = activityRepository;
         this.tractorRepository = tractorRepository;
         this.farmerAccessService = farmerAccessService;
         this.clientRepository = clientRepository;
+        this.equipmentService = equipmentService;
     }
 
     private Tractor getOwnedTractor(UUID userId, Long id) {
@@ -73,12 +78,17 @@ public class TractorActivityService {
     }
 
     public TractorActivity createActivity(UUID userId, TractorActivityDTO dto) {
-        Tractor tractor = getOwnedTractor(userId, dto.getTractorId());
+        TractorEquipment equipment = equipmentService.findUsable(userId, dto.getEquipmentId());
+        if (dto.getTractorId() == null && equipment == null) {
+            throw new BusinessRuleException("Choose a tractor or equipment");
+        }
+        Tractor tractor = dto.getTractorId() == null ? null : getOwnedTractor(userId, dto.getTractorId());
 
         Farmer farmer = farmerAccessService.requireOwnFarmer(userId, dto.getFarmerId());
 
         TractorActivity activity = new TractorActivity();
         activity.setTractor(tractor);
+        activity.setEquipment(equipment);
         activity.setFarmer(farmer);
         activity.setActivityDate(dto.getActivityDate());
         activity.setStartTime(dto.getStartTime());
@@ -138,6 +148,17 @@ public class TractorActivityService {
         }
 
         return activityRepository.save(activity);
+    }
+
+    /** Sets, changes or clears the equipment, for returns that were saved without it. */
+    public void setEquipment(UUID userId, Long activityId, UUID equipmentId) {
+        TractorActivity activity = getOwnedActivity(userId, activityId);
+        TractorEquipment equipment = equipmentService.findUsable(userId, equipmentId);
+        if (activity.getTractor() == null && equipment == null) {
+            throw new BusinessRuleException("Choose a tractor or equipment");
+        }
+        activity.setEquipment(equipment);
+        activityRepository.save(activity);
     }
 
     // ✅ Delete activity
@@ -328,7 +349,8 @@ public class TractorActivityService {
     public TractorActivityDTO toDTO(TractorActivity activity) {
         TractorActivityDTO dto = new TractorActivityDTO();
         dto.setId(activity.getId());
-        dto.setTractorId(activity.getTractor().getId());
+        dto.setTractorId(activity.getTractor() == null ? null : activity.getTractor().getId());
+        dto.setEquipment(activity.getEquipment());
         dto.setFarmerId(activity.getFarmer().getId());
         dto.setActivityDate(activity.getActivityDate());
         dto.setStartTime(activity.getStartTime());

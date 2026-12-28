@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest` and `MandiFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest` and `TractorEquipmentFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -63,6 +63,12 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Prices are in `mandi_daily_prices`. `mandi_items` is a commodity with its variety and grade; `item_no` and `market_no` are short numbers to save space and never leave the database, the API uses UUIDs. `mandi_prices` is the old table and is no longer read.
 - `mandi_farm_crops` says which other crops a farmer can have sown to get a price (the app shows them under "My crops"). Crops named like the `crop_id` need no row.
 - Give a `mandi_commodities` row a `crop_id` only when its price is for the crop as farmers sell it (not milled rice, dal or dry chilli): the E-Market suggests prices from it through `PriceReference`.
+
+## Tractor equipment
+
+- `TractorEquipment` (rotavator, trailer and so on) has its own endpoints at `/api/tractor-equipment`. Removing it only hides it; its returns and expenses stay.
+- A `TractorActivity` or `TractorExpense` needs a tractor, equipment or both. An activity without a tractor is a rental, so `tractor` can be null: queries must not lose these rows through an inner join.
+- The expenses of equipment are only its own. The diesel of the tractor is not divided.
 
 ## Ask Agrivo (`ai`)
 

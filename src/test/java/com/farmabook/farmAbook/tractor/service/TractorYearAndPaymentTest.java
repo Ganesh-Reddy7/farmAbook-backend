@@ -45,6 +45,7 @@ class TractorYearAndPaymentTest {
     @Mock private TractorExpenseRepository expenses;
     @Mock private TractorClientRepository clients;
     @Mock private FarmerAccessService access;
+    @Mock private TractorEquipmentService equipment;
 
     private TractorService tractorService;
     private TractorActivityService activityService;
@@ -55,8 +56,8 @@ class TractorYearAndPaymentTest {
     @BeforeEach
     void setUp() {
         tractorService = new TractorService(tractors, expenses, activities, access);
-        activityService = new TractorActivityService(activities, tractors, access, clients);
-        expenseService = new TractorExpenseService(expenses, tractors, access);
+        activityService = new TractorActivityService(activities, tractors, access, clients, equipment);
+        expenseService = new TractorExpenseService(expenses, tractors, access, equipment);
         farmer.setId(1L);
         tractor.setId(10L);
         tractor.setFarmer(farmer);

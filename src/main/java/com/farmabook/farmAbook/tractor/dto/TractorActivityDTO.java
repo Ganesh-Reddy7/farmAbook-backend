@@ -1,11 +1,20 @@
 package com.farmabook.farmAbook.tractor.dto;
 
+import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
+import com.farmabook.farmAbook.tractor.enums.EquipmentType;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.LocalDate;
+import java.util.UUID;
 import java.time.LocalTime;
 
 public class TractorActivityDTO {
     private Long id;
     private Long tractorId;
+    private UUID equipmentId; // the tractor, the equipment or both
+    private EquipmentType equipmentType; // only sent
+    private String equipmentName; // only sent
     private Long farmerId;
     private LocalDate activityDate;
     private LocalTime startTime;
@@ -62,4 +71,17 @@ public class TractorActivityDTO {
     public Long getClientId() { return clientId; }
     public void setClientId(Long clientId) { this.clientId = clientId; }
 
+    public UUID getEquipmentId() { return equipmentId; }
+    public void setEquipmentId(UUID equipmentId) { this.equipmentId = equipmentId; }
+
+    public EquipmentType getEquipmentType() { return equipmentType; }
+    public String getEquipmentName() { return equipmentName; }
+
+    @JsonIgnore
+    public void setEquipment(TractorEquipment equipment) {
+        if (equipment == null) return;
+        equipmentId = equipment.getId();
+        equipmentType = equipment.getType();
+        equipmentName = equipment.getName();
+    }
 }

@@ -9,16 +9,20 @@ import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
 import com.farmabook.farmAbook.tractor.entity.TractorActivity;
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
+import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
 import com.farmabook.farmAbook.tractor.entity.TractorSchedule;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
+import com.farmabook.farmAbook.tractor.enums.EquipmentType;
 import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
 import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
+import com.farmabook.farmAbook.tractor.repository.TractorEquipmentRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorExpenseRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorScheduleRepository;
 import com.farmabook.farmAbook.tractor.service.TractorActivityService;
 import com.farmabook.farmAbook.tractor.service.TractorClientService;
+import com.farmabook.farmAbook.tractor.service.TractorEquipmentService;
 import com.farmabook.farmAbook.tractor.service.TractorExpenseService;
 import com.farmabook.farmAbook.tractor.service.TractorService;
 import com.farmabook.farmAbook.tractor.service.impl.DieselRateServiceImpl;
@@ -49,16 +53,22 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Farmer 1 owns tractor 10, client 11, activity 12 and schedule 13. Farmer 2 owns tractor 20 and client 21. */
+/**
+ * Farmer 1 owns tractor 10, client 11, activity 12, schedule 13 and equipment OWN_TOOL.
+ * Farmer 2 owns tractor 20, client 21 and equipment OTHER_TOOL.
+ */
 @WebMvcTest({TractorController.class, TractorActivityController.class, TractorClientController.class,
-        TractorExpenseController.class, TractorScheduleController.class})
+        TractorExpenseController.class, TractorScheduleController.class, TractorEquipmentController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, FarmerAccessService.class,
         TractorService.class, TractorActivityService.class, TractorClientService.class, TractorExpenseService.class,
-        TractorScheduleServiceImpl.class, DieselRateServiceImpl.class})
+        TractorScheduleServiceImpl.class, DieselRateServiceImpl.class, TractorEquipmentService.class})
 class TractorOwnershipTest {
 
     private static final UUID OWNER = UUID.randomUUID();
     private static final UUID OTHER = UUID.randomUUID();
+
+    private static final String OWN_TOOL = "00000000-0000-0000-0000-000000000001";
+    private static final String OTHER_TOOL = "00000000-0000-0000-0000-000000000002";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtUtil jwtUtil;
@@ -68,6 +78,7 @@ class TractorOwnershipTest {
     @MockitoBean private TractorClientRepository clientRepository;
     @MockitoBean private TractorExpenseRepository expenseRepository;
     @MockitoBean private TractorScheduleRepository scheduleRepository;
+    @MockitoBean private TractorEquipmentRepository equipmentRepository;
 
     @BeforeEach
     void setUp() {
@@ -77,6 +88,8 @@ class TractorOwnershipTest {
         tractor(20L, other);
         client(11L, owner);
         client(21L, other);
+        equipment(OWN_TOOL, owner);
+        equipment(OTHER_TOOL, other);
 
         TractorActivity activity = new TractorActivity();
         activity.setId(12L);
@@ -129,9 +142,12 @@ class TractorOwnershipTest {
             GET    | /api/tractor/schedule/farmer/1                                      |
             GET    | /api/tractor/schedule/farmer/status/1                               |
             PATCH  | /api/tractor/schedule/13/updateStatus?status=IN_PROGRESS            |
+            PUT    | /api/tractor-equipment/00000000-0000-0000-0000-000000000001         | body
+            DELETE | /api/tractor-equipment/00000000-0000-0000-0000-000000000001         |
+            PUT    | /api/tractor-activities/12/equipment                                | body
             """)
     void ownerIsAllowedAndOtherFarmerIsForbidden(String method, String url, String body) throws Exception {
-        String json = body == null ? null : json(1, 10, 11);
+        String json = body == null ? null : json(1, 10, 11, url.contains("equipment/") ? "PLOUGH" : "FUEL");
 
         call(OTHER, method, url, json).andExpect(status().isForbidden());
         verifyNothingChanged();
@@ -150,8 +166,26 @@ class TractorOwnershipTest {
     })
     void ownFarmerIdWithSomeoneElsesTractorOrClientIsForbidden(String url, long tractorId, long clientId)
             throws Exception {
-        call(OWNER, "POST", url, json(1, tractorId, clientId)).andExpect(status().isForbidden());
+        call(OWNER, "POST", url, json(1, tractorId, clientId, "FUEL")).andExpect(status().isForbidden());
         verifyNothingChanged();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"POST, /api/tractor-activities/create", "POST, /api/tractor-expenses", "PUT, /api/tractor-activities/12/equipment"})
+    void someoneElsesEquipmentIsForbidden(String method, String url) throws Exception {
+        String json = """
+                {"farmerId":1,"tractorId":10,"equipmentId":"%s","amountEarned":100,"cost":10}""".formatted(OTHER_TOOL);
+        call(OWNER, method, url, json).andExpect(status().isForbidden());
+        verifyNothingChanged();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/api/tractor-activities/create", "/api/tractor-expenses"})
+    void needsATractorOrEquipment(String url) throws Exception {
+        call(OWNER, "POST", url, "{\"farmerId\":1,\"amountEarned\":100}").andExpect(status().isConflict());
+        verifyNothingChanged();
+        call(OWNER, "POST", url, "{\"farmerId\":1,\"amountEarned\":100,\"equipmentId\":\"%s\"}".formatted(OWN_TOOL))
+                .andExpect(status().isOk());
     }
 
     private void verifyNothingChanged() {
@@ -175,12 +209,12 @@ class TractorOwnershipTest {
     }
 
     // One body with the fields every create endpoint needs; unknown fields are ignored
-    private String json(long farmerId, long tractorId, long clientId) {
+    private String json(long farmerId, long tractorId, long clientId, String type) {
         return """
-                {"farmerId":%d,"tractorId":%d,"clientId":%d,"name":"Test","type":"FUEL","cost":10,
+                {"farmerId":%d,"tractorId":%d,"clientId":%d,"name":"Test","type":"%s","cost":10,
                  "amountEarned":100,"area":1,"areaUnit":"ACRE","ratePerAcre":10,"jobType":"PLOUGH",
                  "scheduleDateTime":"2026-12-22T10:00:00"}
-                """.formatted(farmerId, tractorId, clientId);
+                """.formatted(farmerId, tractorId, clientId, type);
     }
 
     private Farmer farmer(Long id, UUID userId) {
@@ -196,6 +230,14 @@ class TractorOwnershipTest {
         tractor.setFarmer(farmer);
         when(tractorRepository.findById(id)).thenReturn(Optional.of(tractor));
         return tractor;
+    }
+
+    private void equipment(String id, Farmer farmer) {
+        TractorEquipment equipment = new TractorEquipment();
+        equipment.setId(UUID.fromString(id));
+        equipment.setFarmer(farmer);
+        equipment.setType(EquipmentType.PLOUGH);
+        when(equipmentRepository.findById(equipment.getId())).thenReturn(Optional.of(equipment));
     }
 
     private void client(Long id, Farmer farmer) {

@@ -1,6 +1,7 @@
 package com.farmabook.farmAbook.tractor.service;
 
 import java.util.LinkedHashMap;
+import com.farmabook.farmAbook.common.exception.BusinessRuleException;
 import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
@@ -10,6 +11,7 @@ import com.farmabook.farmAbook.tractor.dto.TractorExpenseDTO;
 import com.farmabook.farmAbook.tractor.dto.TractorExpenseSummaryDTO;
 import com.farmabook.farmAbook.tractor.dto.YearlyExpenseDTO;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
+import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
 import com.farmabook.farmAbook.tractor.entity.TractorExpense;
 import com.farmabook.farmAbook.tractor.repository.TractorExpenseRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
@@ -31,15 +33,18 @@ public class TractorExpenseService {
     private final TractorExpenseRepository expenseRepository;
     private final TractorRepository tractorRepository;
     private final FarmerAccessService farmerAccessService;
+    private final TractorEquipmentService equipmentService;
 
     public TractorExpenseService(
             TractorExpenseRepository expenseRepository,
             TractorRepository tractorRepository,
-            FarmerAccessService farmerAccessService
+            FarmerAccessService farmerAccessService,
+            TractorEquipmentService equipmentService
     ) {
         this.expenseRepository = expenseRepository;
         this.tractorRepository = tractorRepository;
         this.farmerAccessService = farmerAccessService;
+        this.equipmentService = equipmentService;
     }
 
     private Tractor getOwnedTractor(UUID userId, Long id) {
@@ -51,12 +56,17 @@ public class TractorExpenseService {
 
     // ✅ Save expense from DTO
     public TractorExpenseDTO saveExpense(UUID userId, TractorExpenseDTO dto) {
-        Tractor tractor = getOwnedTractor(userId, dto.getTractorId());
+        TractorEquipment equipment = equipmentService.findUsable(userId, dto.getEquipmentId());
+        if (dto.getTractorId() == null && equipment == null) {
+            throw new BusinessRuleException("Choose a tractor or equipment");
+        }
+        Tractor tractor = dto.getTractorId() == null ? null : getOwnedTractor(userId, dto.getTractorId());
 
         Farmer farmer = farmerAccessService.requireOwnFarmer(userId, dto.getFarmerId());
 
         TractorExpense expense = new TractorExpense();
         expense.setTractor(tractor);
+        expense.setEquipment(equipment);
         expense.setFarmer(farmer);
         expense.setExpenseDate(dto.getExpenseDate());
         expense.setType(dto.getType());
@@ -191,7 +201,8 @@ public class TractorExpenseService {
     private TractorExpenseDTO mapToDTO(TractorExpense expense) {
         TractorExpenseDTO dto = new TractorExpenseDTO();
         dto.setId(expense.getId());
-        dto.setTractorId(expense.getTractor().getId());
+        dto.setTractorId(expense.getTractor() == null ? null : expense.getTractor().getId());
+        dto.setEquipment(expense.getEquipment());
         dto.setFarmerId(expense.getFarmer().getId());
         dto.setExpenseDate(expense.getExpenseDate());
         dto.setType(expense.getType());

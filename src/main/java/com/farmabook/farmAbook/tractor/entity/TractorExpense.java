@@ -14,8 +14,12 @@ public class TractorExpense {
     private Long id;
 
     @ManyToOne
-    @JoinColumn(name = "tractor_id", nullable = false)
+    @JoinColumn(name = "tractor_id")
     private Tractor tractor;
+
+    @ManyToOne
+    @JoinColumn(name = "equipment_id")
+    private TractorEquipment equipment;
 
     @ManyToOne
     @JoinColumn(name = "farmer_id", nullable = false)
@@ -42,6 +46,9 @@ public class TractorExpense {
 
     public Tractor getTractor() { return tractor; }
     public void setTractor(Tractor tractor) { this.tractor = tractor; }
+
+    public TractorEquipment getEquipment() { return equipment; }
+    public void setEquipment(TractorEquipment equipment) { this.equipment = equipment; }
 
     public Farmer getFarmer() { return farmer; }
     public void setFarmer(Farmer farmer) { this.farmer = farmer; }

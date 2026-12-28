@@ -17,9 +17,14 @@ public class TractorActivity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false)
+    @ManyToOne
     @JoinColumn(name = "tractor_id")
     private Tractor tractor;
+
+    /** Without a tractor it was rented out alone. */
+    @ManyToOne
+    @JoinColumn(name = "equipment_id")
+    private TractorEquipment equipment;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "farmer_id")
