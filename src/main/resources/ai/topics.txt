@@ -11,7 +11,11 @@ LOANS_TAKEN: money the farmer borrowed and must repay
 LOANS_GIVEN: money other people owe the farmer, lent to them
 SOWN: which crops are sown, land and area
 COMPARE: this year against earlier years
-OTHER: everything that is not in the records: weather, market prices, advice on seeds, fertiliser, pests or what to grow, news, greetings
+TRACTOR: income, jobs and diesel of the farmer's own tractor, clients of the tractor
+EQUIPMENT: what the rotavator, plough, trailer or other equipment earns
+MANDI_PRICE: price of a crop today at the mandi or market
+MARKET: orders, offers and buyers in the E-Market
+OTHER: everything that is not in the records: weather, advice on seeds, fertiliser, pests or what to grow, news, greetings
 
 Years: THIS (also when no year is said), LAST,
 
@@ -32,6 +36,7 @@ Total money I put into my fields -> SPENDING
 Which crop is best for me? -> CROPS
 ఏ పంట బాగా లాభం ఇచ్చింది? -> CROPS
 सबसे अच्छी फसल कौन सी रही? -> CROPS
+Which crop lost money? -> CROPS
 Whose wages are pending? -> UNPAID
 కూలీలకు ఎంత బాకీ ఉంది? -> UNPAID
 मजदूरी किसकी बाकी है? -> UNPAID
@@ -52,8 +57,22 @@ Am I doing better than before? -> COMPARE
 Was it better earlier? -> COMPARE
 గత సంవత్సరంతో పోలిస్తే ఎలా ఉంది? -> COMPARE
 पिछले साल से तुलना करो -> COMPARE
+How much did my tractor earn? -> TRACTOR
+ట్రాక్టర్ ఎంత సంపాదించింది? -> TRACTOR
+ट्रैक्टर में कितना डीजल लगा? -> TRACTOR
+How many acres did I work for clients? -> TRACTOR
+Which implement earns the most? -> EQUIPMENT
+ఏ పరికరం ఎక్కువ సంపాదిస్తుంది? -> EQUIPMENT
+What is cotton selling for today? -> MANDI_PRICE
+ఈరోజు ధర ఎంత? -> MANDI_PRICE
+आज मंडी भाव क्या है? -> MANDI_PRICE
+Did anyone order my crop? -> MARKET
+నా పంటను ఎవరైనా కొన్నారా? -> MARKET
+क्या कोई नया ऑर्डर आया? -> MARKET
+Good morning -> OTHER
+What can you do? -> OTHER
 Will it rain tomorrow? -> OTHER
 What should I spray on rice? -> OTHER
 Which seed is good for my land? -> OTHER
 ఏ మందు కొట్టాలి? -> OTHER
-आज मंडी भाव क्या है? -> OTHER
+कौन सी खाद डालूं? -> OTHER

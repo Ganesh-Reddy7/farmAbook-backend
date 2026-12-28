@@ -17,7 +17,6 @@ import org.springframework.web.client.RestClientException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -64,7 +63,7 @@ public class OllamaTopicFinder implements TopicFinder {
 
     private Map<String, Object> request(String question) {
         return Map.of("model", model, "stream", false, "keep_alive", "30m",
-                "format", Map.of("type", "string", "enum", Arrays.stream(Topic.values()).map(Enum::name).toList()),
+                "format", Map.of("type", "string", "enum", Topic.forAi().stream().map(Enum::name).toList()),
                 "options", Map.of("temperature", 0, "num_predict", 12),
                 "messages", List.of(Map.of("role", "system", "content", instructions),
                         Map.of("role", "user", "content", question)));

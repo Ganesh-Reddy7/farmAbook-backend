@@ -107,6 +107,12 @@ public class WorkerService {
     }
 
     @Transactional(readOnly = true)
+    public List<WorkerDTO> getMyWorkers(UUID userId) {
+        return workerRepository.findForFarmer(getOwnedFarmer(userId).getFarmerId())
+                .stream().map(this::mapToDTO).collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
     public WorkerDTO getWorkerById(UUID userId, UUID workerId) {
         Worker worker = getOwnedWorker(userId, workerId);
         return mapToDTO(worker);

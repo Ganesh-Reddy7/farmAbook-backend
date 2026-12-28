@@ -74,7 +74,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 ## Ask Agrivo (`ai`)
 
 - The AI only sorts a question into a `Topic`. It never gets records and never writes an answer: small models made up facts in Telugu and Hindi. `AssistantService` takes the figures from the services of the other modules, and the app writes the sentences.
-- Year and crop names are found by `QuestionReader` with fixed rules. Keep `Topic` and `resources/ai/topics.txt` the same.
+- Fixed rules come before the AI: `PersonAnswers` finds names in the records, `QuestionReader` the year, crops and clear topics (tractor, mandi, orders), `PeriodReader` days and months. `Topic.PERSON` is never offered to the AI. After changing `topics.txt`, ask a real Ollama old and new questions, as a small model easily gets worse. Keep `Topic` and `resources/ai/topics.txt` the same.
 - `OllamaTopicFinder` needs Ollama with `OLLAMA_MODEL` (default `llama3.2`) at `OLLAMA_URL`. To use another AI, write another `TopicFinder`. Tapped topics work without any AI. Never log questions.
 
 ## Architecture

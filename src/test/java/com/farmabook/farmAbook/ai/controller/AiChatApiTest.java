@@ -1,5 +1,23 @@
 package com.farmabook.farmAbook.ai.controller;
 
+import com.farmabook.farmAbook.cultivation.service.CropReturnService;
+import com.farmabook.farmAbook.mandi.dto.CommodityPriceDTO;
+import com.farmabook.farmAbook.mandi.dto.MandiOverviewDTO;
+import com.farmabook.farmAbook.mandi.service.MandiService;
+import com.farmabook.farmAbook.market.dto.MarketSummaryDTO;
+import com.farmabook.farmAbook.market.dto.PageDTO;
+import com.farmabook.farmAbook.market.enums.TradeSide;
+import com.farmabook.farmAbook.market.service.MarketSummaryService;
+import com.farmabook.farmAbook.market.service.OrderQueryService;
+import com.farmabook.farmAbook.tractor.dto.EquipmentDTO;
+import com.farmabook.farmAbook.tractor.dto.TractorActivityDTO;
+import com.farmabook.farmAbook.tractor.dto.TractorExpenseDTO;
+import com.farmabook.farmAbook.tractor.enums.EquipmentType;
+import com.farmabook.farmAbook.tractor.service.TractorActivityService;
+import com.farmabook.farmAbook.tractor.service.TractorEquipmentService;
+import com.farmabook.farmAbook.tractor.service.TractorExpenseService;
+import com.farmabook.farmAbook.ai.service.AssistantAnswersConfig;
+import com.farmabook.farmAbook.ai.service.PeriodReader;
 import com.farmabook.farmAbook.ai.enums.Topic;
 import com.farmabook.farmAbook.ai.service.AssistantService;
 import com.farmabook.farmAbook.ai.service.AssistantUnavailableException;
@@ -62,7 +80,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /** Rice made 44,000 profit, cotton lost 500. */
 @WebMvcTest(AiController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtUtil.class, FarmerAccessService.class,
-        AssistantService.class, QuestionReader.class, CropNameService.class})
+        AssistantAnswersConfig.class, AssistantService.class, QuestionReader.class, PeriodReader.class,
+        CropNameService.class})
 class AiChatApiTest {
 
     private static final UUID ME = UUID.randomUUID();
@@ -80,6 +99,13 @@ class AiChatApiTest {
     @MockitoBean private WorkerService workers;
     @MockitoBean private ParcelCropCycleService cycles;
     @MockitoBean private LoanService loans;
+    @MockitoBean private CropReturnService returns;
+    @MockitoBean private TractorActivityService activities;
+    @MockitoBean private TractorExpenseService tractorExpenses;
+    @MockitoBean private TractorEquipmentService equipment;
+    @MockitoBean private MandiService mandi;
+    @MockitoBean private MarketSummaryService marketSummary;
+    @MockitoBean private OrderQueryService orders;
     @MockitoBean private CropMetaDataRepository crops;
 
     @BeforeEach
@@ -136,6 +162,14 @@ class AiChatApiTest {
     }
 
     @Test
+    void theWorstCropComesFirstWhenAsked() throws Exception {
+        JsonNode answer = ask("{\"question\":\"Which crop was the worst?\"}");
+        assertThat(answer.at("/lowestFirst").asBoolean()).isTrue();
+        assertThat(answer.at("/rows/0/cropName").asText()).isEqualTo("Diploid Cotton");
+        assertThat(ask("{\"question\":\"Which crop is best?\"}").at("/rows/0/cropName").asText()).isEqualTo("Rice");
+    }
+
+    @Test
     void aTopicNeedsNoAi() throws Exception {
         assertThat(ask("{\"topic\":\"CROPS\"}").at("/rows/0/cropName").asText()).isEqualTo("Rice");
         verifyNoInteractions(topicFinder);
@@ -165,6 +199,93 @@ class AiChatApiTest {
         assertThat(taken.at("/rows")).hasSize(1);
         assertThat(taken.toString()).doesNotContain("Suresh");
         assertThat(ask("{\"topic\":\"LOANS_GIVEN\"}").at("/rows/0/name").asText()).isEqualTo("Suresh");
+    }
+
+    @Test
+    void aMonthListsWhatWasSpentInIt() throws Exception {
+        when(topicFinder.find(any())).thenReturn(Topic.SPENDING);
+        when(investments.getMyInvestments(ME)).thenReturn(List.of(spent("Rice", "2025-06-16", 800), spent("Rice", "2025-07-01", 90),
+                spent(null, "2025-06-30", 200)));
+        JsonNode answer = ask("{\"question\":\"What did I spend in June 2025?\"}");
+        assertThat(answer.at("/from").asText()).isEqualTo("2025-06-01");
+        assertThat(answer.has("year")).isFalse();
+        assertThat(answer.at("/spent").decimalValue()).isEqualByComparingTo("1000");
+        assertThat(answer.at("/rows")).hasSize(2);
+        assertThat(answer.at("/rows/0/date").asText()).isEqualTo("2025-06-30");
+        assertThat(ask("{\"question\":\"Spent on rice in June 2025?\"}").at("/spent").decimalValue()).isEqualByComparingTo("800");
+    }
+
+    @Test
+    void aNameShowsAllThatIsOpenWithThePerson() throws Exception {
+        WorkerDTO open = worker("Ravi Kumar", false);
+        open.setWage(500.0);
+        WorkerDTO done = worker("Ravi Kumar", true);
+        done.setWage(300.0);
+        when(workers.getMyWorkers(ME)).thenReturn(List.of(open, done, worker("Lakshmi", false)));
+        LoanTransactionDTO given = loan("Ravi Kumar", 2000, 100);
+        given.setIsGiven(true);
+        when(loans.getLoansByFarmer(ME, 1L)).thenReturn(List.of(given, loan("Sharma", 9000, 0)));
+        when(activities.getActivitiesByFarmer(ME, 1L)).thenReturn(List.of(job(null, "Ravi Kumar", 900, 400)));
+        JsonNode answer = ask("{\"question\":\"How much is open with ravi?\"}");
+        assertThat(answer.at("/topic").asText()).isEqualTo("PERSON");
+        assertThat(answer.at("/person").asText()).isEqualTo("Ravi Kumar");
+        assertThat(answer.at("/paid").decimalValue()).isEqualByComparingTo("300");
+        assertThat(answer.at("/unpaid").decimalValue()).isEqualByComparingTo("500");
+        assertThat(answer.at("/lent").decimalValue()).isEqualByComparingTo("2000");
+        assertThat(answer.at("/due").decimalValue()).isEqualByComparingTo("500");
+        assertThat(answer.at("/rows")).hasSize(3);
+        assertThat(answer.toString()).doesNotContain("Sharma").doesNotContain("Lakshmi");
+        verifyNoInteractions(topicFinder);
+    }
+
+    @Test
+    void theTractorAndItsEquipment() throws Exception {
+        UUID tool = UUID.randomUUID();
+        when(equipment.getMine(ME)).thenReturn(List.of(tool(tool, EquipmentType.ROTAVATOR), tool(UUID.randomUUID(), EquipmentType.TRAILER)));
+        when(activities.getActivitiesByFarmer(ME, 1L)).thenReturn(List.of(job(tool, "Anil", 900, 400), job(null, "Anil", 100, 0)));
+        TractorExpenseDTO fuel = new TractorExpenseDTO();
+        fuel.setType("Fuel");
+        fuel.setCost(250.0);
+        fuel.setLitres(3.0);
+        fuel.setExpenseDate(LocalDate.now());
+        when(tractorExpenses.getExpensesByFarmer(ME, 1L)).thenReturn(List.of(fuel));
+        JsonNode tractor = ask("{\"question\":\"How much did the tractor earn?\"}");
+        assertThat(tractor.at("/profit").decimalValue()).isEqualByComparingTo("750");
+        assertThat(tractor.at("/fuelCost").decimalValue()).isEqualByComparingTo("250");
+        assertThat(tractor.at("/due").decimalValue()).isEqualByComparingTo("600");
+        assertThat(tractor.at("/rows")).hasSize(1);
+        assertThat(ask("{\"question\":\"Which equipment is best?\"}").at("/rows")).hasSize(2);
+        JsonNode one = ask("{\"question\":\"Rotavator income\"}");
+        assertThat(one.at("/topic").asText()).isEqualTo("EQUIPMENT");
+        assertThat(one.at("/rows")).hasSize(1);
+        assertThat(one.at("/rows/0/earned").decimalValue()).isEqualByComparingTo("900");
+        verifyNoInteractions(topicFinder);
+    }
+
+    @Test
+    void mandiPricesOfACropOrOfTheOwnCrops() throws Exception {
+        CommodityPriceDTO paddy = price("Paddy(Common)", RICE, false);
+        when(mandi.getOverview(ME, null, null)).thenReturn(new MandiOverviewDTO(LocalDate.now(),
+                List.of(price("Tomato", null, true), paddy, price("Onion", null, false)), List.of()));
+        JsonNode rice = ask("{\"question\":\"Price of paddy today?\"}");
+        assertThat(rice.at("/topic").asText()).isEqualTo("MANDI_PRICE");
+        assertThat(rice.at("/rows")).hasSize(1);
+        assertThat(rice.at("/rows/0/cropName").asText()).isEqualTo("Paddy");
+        assertThat(rice.at("/rows/0/name").asText()).isEqualTo("Common");
+        assertThat(rice.at("/rows/0/amount").decimalValue()).isEqualByComparingTo("2300");
+        assertThat(ask("{\"question\":\"Mandi onion rate\"}").at("/rows/0/cropName").asText()).isEqualTo("Onion");
+        assertThat(ask("{\"question\":\"Mandi price of wheat\"}").at("/missingCrop").asText()).isEqualTo("Wheat");
+        assertThat(ask("{\"topic\":\"MANDI_PRICE\"}").at("/rows/0/cropName").asText()).as("favorite").isEqualTo("Tomato");
+    }
+
+    @Test
+    void ordersOfTheMarket() throws Exception {
+        when(marketSummary.getMine(ME)).thenReturn(new MarketSummaryDTO(2, 1, 3, new BigDecimal("5000"), 0));
+        when(orders.getMine(ME, TradeSide.SELLING, null, 0)).thenReturn(new PageDTO<>(List.of(), false));
+        JsonNode answer = ask("{\"question\":\"Any new orders?\"}");
+        assertThat(answer.at("/ordersToDo").asInt()).isEqualTo(3);
+        assertThat(answer.at("/moneyComing").decimalValue()).isEqualByComparingTo("5000");
+        verifyNoInteractions(topicFinder);
     }
 
     @Test
@@ -237,6 +358,35 @@ class AiChatApiTest {
         crop.setCropName(name);
         crop.setVernacularNames(Map.of());
         return crop;
+    }
+
+    private InvestmentDTO spent(String crop, String date, double amount) {
+        InvestmentDTO dto = new InvestmentDTO();
+        dto.setInvestmentId(UUID.randomUUID());
+        dto.setCropName(crop);
+        dto.setDate(date);
+        dto.setAmount(amount);
+        return dto;
+    }
+
+    private TractorActivityDTO job(UUID equipmentId, String client, double earned, double paid) {
+        TractorActivityDTO dto = new TractorActivityDTO();
+        dto.setEquipmentId(equipmentId);
+        dto.setClientName(client);
+        dto.setActivityDate(LocalDate.now());
+        dto.setAmountEarned(earned);
+        dto.setAmountPaid(paid);
+        dto.setAmountRemaining(earned - paid);
+        return dto;
+    }
+
+    private EquipmentDTO tool(UUID id, EquipmentType type) {
+        return new EquipmentDTO(id, type, null, null, null, 0, 0, null, null, null, null, null);
+    }
+
+    private CommodityPriceDTO price(String name, UUID crop, boolean followed) {
+        return new CommodityPriceDTO(UUID.randomUUID(), name, null, crop, List.of(), 4, new BigDecimal("2000"),
+                new BigDecimal("2300"), new BigDecimal("2500"), BigDecimal.TEN, LocalDate.now(), followed);
     }
 
     private InvestmentDTO expense(UUID id, double remaining) {

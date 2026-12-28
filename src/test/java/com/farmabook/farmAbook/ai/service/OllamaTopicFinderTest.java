@@ -62,13 +62,14 @@ class OllamaTopicFinderTest {
         assertThat(request.at("/messages/0/content").asText())
                 .isEqualTo(new ClassPathResource("ai/topics.txt").getContentAsString(StandardCharsets.UTF_8));
         assertThat(request.at("/messages/1/content").asText()).isEqualTo("ఎంత లాభం?");
-        assertThat(request.at("/format/enum")).hasSize(Topic.values().length);
+        assertThat(request.at("/format/enum")).hasSize(Topic.forAi().size());
     }
 
     @Test
     void theInstructionsDescribeEveryTopic() throws Exception {
         String text = new ClassPathResource("ai/topics.txt").getContentAsString(StandardCharsets.UTF_8);
-        for (Topic topic : Topic.values()) {
+        assertThat(text).doesNotContain(Topic.PERSON.name());
+        for (Topic topic : Topic.forAi()) {
             assertThat(text).contains("\n" + topic + ": ").contains("-> " + topic + "\n");
         }
     }

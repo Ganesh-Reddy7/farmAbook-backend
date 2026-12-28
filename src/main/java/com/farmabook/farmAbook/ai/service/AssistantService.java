@@ -26,19 +26,19 @@ import com.farmabook.farmAbook.loan.service.LoanService;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Answers questions of farmers about their own records. The AI only finds the topic of the question; every figure
+ * Answers questions of farmers about their own records. The AI only finds the topic of the question, and only when
+ * fixed rules do not; every figure
  * comes from the services the other screens use, which check the owner. So an answer can be about something else than
  * was asked, but its figures are never made up.
  */
@@ -58,6 +58,11 @@ public class AssistantService {
     private final LoanService loans;
     private final CropMetaDataRepository cropRepository;
     private final CropNameService cropNames;
+    private final PeriodReader periods;
+    private final PeriodAnswers days;
+    private final PersonAnswers people;
+    private final TractorAnswers tractor;
+    private final TradeAnswers trade;
 
     /** The AI answers one question after the other. More than this would wait too long. */
     private final Semaphore places = new Semaphore(4);
@@ -66,7 +71,8 @@ public class AssistantService {
     public AssistantService(TopicFinder topicFinder, QuestionReader reader, FarmerAccessService farmerAccess,
                             CultivationReportService reports, InvestmentService investments, WorkerService workers,
                             ParcelCropCycleService cycles, LoanService loans, CropMetaDataRepository cropRepository,
-                            CropNameService cropNames) {
+                            CropNameService cropNames, PeriodReader periods, PeriodAnswers days,
+                            PersonAnswers people, TractorAnswers tractor, TradeAnswers trade) {
         this.topicFinder = topicFinder;
         this.reader = reader;
         this.farmerAccess = farmerAccess;
@@ -77,6 +83,11 @@ public class AssistantService {
         this.loans = loans;
         this.cropRepository = cropRepository;
         this.cropNames = cropNames;
+        this.periods = periods;
+        this.days = days;
+        this.people = people;
+        this.tractor = tractor;
+        this.trade = trade;
     }
 
     public AssistantStatusDTO getStatus() {
@@ -85,17 +96,45 @@ public class AssistantService {
 
     public AnswerDTO answer(UUID userId, QuestionDTO dto) {
         Farmer farmer = farmerAccess.requireFarmer(userId);
-        int thisYear = FinancialYear.of(LocalDate.now()).startYear();
+        LocalDate today = LocalDate.now();
+        int thisYear = FinancialYear.of(today).startYear();
         if (dto.topic() != null) {
-            return answer(userId, farmer, dto.topic(), thisYear, "");
+            return answer(userId, farmer, dto.topic(), new Asked("", thisYear, null, Set.of()));
         }
         String question = dto.question().trim();
-        Topic topic = findTopic(userId, question);
+        AnswerDTO person = people.find(userId, farmer.getId(), question);
+        if (person != null) return person;
+
+        Integer year = reader.year(question, thisYear);
+        Asked asked = new Asked(question, year,
+                periods.find(question, today, year != null && year == thisYear - 1), tractor.named(userId, question));
+        Topic topic = asked.equipment().isEmpty() ? null : Topic.EQUIPMENT;
+        if (topic == null) topic = reader.sureTopic(question, !cropsIn(question).isEmpty());
+        if (topic == null) topic = findTopic(userId, question);
         // Neither shows a single crop, so a question that names one means its figures
         if ((topic == Topic.COMPARE || topic == Topic.SUMMARY) && namesACrop(userId, question)) {
             topic = Topic.CROPS;
         }
-        return answer(userId, farmer, topic, reader.year(question, thisYear), question);
+        return answer(userId, farmer, topic, asked);
+    }
+
+    /**
+     * What fixed rules found in the question.
+     *
+     * @param year   null for all years
+     * @param period set when it is about days, weeks or months instead of a year
+     */
+    private record Asked(String question, Integer year, DateRange period, Set<UUID> equipment) {
+
+        DateRange range() {
+            if (period != null) return period;
+            return year == null ? null : new DateRange(new FinancialYear(year).start(), new FinancialYear(year).end());
+        }
+
+        AnswerDTO.AnswerDTOBuilder answer() {
+            return period == null ? AnswerDTO.builder().year(year)
+                    : AnswerDTO.builder().from(period.from()).to(period.to());
+        }
     }
 
     private Topic findTopic(UUID userId, String question) {
@@ -116,16 +155,57 @@ public class AssistantService {
         return new BusinessRuleException("The assistant is busy. Please try again in a moment");
     }
 
-    private AnswerDTO answer(UUID userId, Farmer farmer, Topic topic, Integer year, String question) {
+    private AnswerDTO answer(UUID userId, Farmer farmer, Topic topic, Asked asked) {
+        Integer year = asked.year();
+        String question = asked.question();
         return switch (topic) {
-            case SUMMARY -> summary(userId, farmer, year);
-            case PROFIT, SPENDING, EARNINGS, CROPS -> money(userId, farmer, topic, year, question);
+            case SUMMARY, PROFIT, SPENDING, EARNINGS, CROPS -> asked.period() != null
+                    ? money(userId, farmer, topic == Topic.SUMMARY ? Topic.PROFIT : topic, asked.period(), question)
+                    : topic == Topic.SUMMARY ? summary(userId, farmer, year)
+                    : money(userId, farmer, topic, year, question);
             case UNPAID -> unpaid(userId);
             case LOANS_TAKEN, LOANS_GIVEN -> loans(userId, farmer, topic);
             case SOWN -> sown(userId, farmer, year, question);
             case COMPARE -> compare(userId);
-            case OTHER -> answerOf(topic).rows(List.of()).build();
+            case TRACTOR -> tractor.tractor(userId, farmer.getId(), asked.answer(), asked.range());
+            case EQUIPMENT -> tractor.equipment(userId, farmer.getId(), asked.answer(), asked.range(), asked.equipment());
+            case MANDI_PRICE -> mandiPrice(userId, farmer, question);
+            case MARKET -> trade.market(userId);
+            case PERSON, OTHER -> answerOf(Topic.OTHER).rows(List.of()).build();
         };
+    }
+
+    /** Without a crop in the question: the crops sown this year. */
+    private AnswerDTO mandiPrice(UUID userId, Farmer farmer, String question) {
+        List<CropMetaData> named = question.isEmpty() ? List.of() : cropsIn(question);
+        Set<UUID> own = !named.isEmpty() ? Set.of() : cycles
+                .getCropCyclesByYear(userId, FinancialYear.of(LocalDate.now()).startYear(), null).stream()
+                .map(c -> c.getCropId()).filter(Objects::nonNull).collect(Collectors.toSet());
+        AnswerDTO answer = trade.prices(userId, farmer.getState(), question,
+                named.stream().map(CropMetaData::getId).collect(Collectors.toSet()), own);
+        return answer.rows().isEmpty() && !named.isEmpty()
+                ? missing(answerOf(Topic.MANDI_PRICE), farmer, named.get(0)) : answer;
+    }
+
+    /** All crops of the list that the question names. */
+    private List<CropMetaData> cropsIn(String question) {
+        List<CropMetaData> all = cropRepository.findAll();
+        CropMetaData exact = reader.cropIn(question, all);
+        return exact == null ? all.stream().filter(crop -> reader.names(question, crop)).toList()
+                : all.stream().filter(crop -> exact.getCropName().equals(crop.getCropName())).toList();
+    }
+
+    private AnswerDTO money(UUID userId, Farmer farmer, Topic topic, DateRange period, String question) {
+        List<UUID> own = reports.getAllCropProfits(userId, null).stream().map(CropProfitDTO::getCropId).toList();
+        Set<UUID> asked = askedCrops(question, own);
+        if (asked.isEmpty()) {
+            CropMetaData missing = otherCrop(question);
+            if (missing != null) {
+                return missing(answerOf(topic).from(period.from()).to(period.to()), farmer, missing);
+            }
+        }
+        return days.answer(userId, topic, period, cropRepository.findAllById(asked).stream()
+                .filter(crop -> asked.contains(crop.getId())).map(CropMetaData::getCropName).collect(Collectors.toSet()));
     }
 
     private AnswerDTO.AnswerDTOBuilder answerOf(Topic topic) {
@@ -137,7 +217,7 @@ public class AssistantService {
     private AnswerDTO summary(UUID userId, Farmer farmer, Integer year) {
         return withLoans(totals(userId, Topic.SUMMARY, year),
                 openLoans(userId, farmer, false), openLoans(userId, farmer, true))
-                .unpaid(sum(openExpenses(userId), InvestmentDTO::getRemainingAmount))
+                .unpaid(Money.sum(openExpenses(userId), InvestmentDTO::getRemainingAmount))
                 .rows(cropRows(reports.getAllCropProfits(userId, year)))
                 .build();
     }
@@ -146,8 +226,8 @@ public class AssistantService {
     private AnswerDTO.AnswerDTOBuilder totals(UUID userId, Topic topic, Integer year) {
         int last = year != null ? year : FinancialYear.of(LocalDate.now()).startYear();
         List<FinancialYearReportDTO> years = reports.getYearlyOverview(userId, year != null ? year : last - OLDEST, last);
-        BigDecimal spent = add(years, FinancialYearReportDTO::getTotalInvestment);
-        BigDecimal earned = add(years, FinancialYearReportDTO::getTotalReturns);
+        BigDecimal spent = Money.add(years, FinancialYearReportDTO::getTotalInvestment);
+        BigDecimal earned = Money.add(years, FinancialYearReportDTO::getTotalReturns);
         return answerOf(topic).year(year).spent(spent).earned(earned).profit(earned.subtract(spent));
     }
 
@@ -156,15 +236,21 @@ public class AssistantService {
         Set<UUID> asked = askedCrops(question, crops.stream().map(CropProfitDTO::getCropId).toList());
         if (asked.isEmpty()) {
             CropMetaData missing = otherCrop(question);
-            return missing != null ? missing(topic, year, farmer, missing)
-                    : totals(userId, topic, year).rows(cropRows(crops)).build();
+            return missing != null ? missing(answerOf(topic).year(year), farmer, missing)
+                    : withCrops(totals(userId, topic, year), topic, crops, question);
         }
         List<CropProfitDTO> chosen = crops.stream().filter(c -> asked.contains(c.getCropId())).toList();
         return answerOf(topic).year(year).onlyTheseCrops(true)
-                .spent(add(chosen, CropProfitDTO::getTotalInvestment))
-                .earned(add(chosen, CropProfitDTO::getTotalReturns))
-                .profit(add(chosen, CropProfitDTO::getProfit))
+                .spent(Money.add(chosen, CropProfitDTO::getTotalInvestment))
+                .earned(Money.add(chosen, CropProfitDTO::getTotalReturns))
+                .profit(Money.add(chosen, CropProfitDTO::getProfit))
                 .rows(cropRows(chosen)).build();
+    }
+
+    private AnswerDTO withCrops(AnswerDTO.AnswerDTOBuilder answer, Topic topic, List<CropProfitDTO> crops, String question) {
+        if (topic != Topic.CROPS || !reader.asksForWorst(question)) return answer.rows(cropRows(crops)).build();
+        List<CropProfitDTO> lowest = crops.stream().sorted(Comparator.comparing(CropProfitDTO::getProfit)).toList();
+        return answer.lowestFirst(true).rows(cropRows(lowest)).build();
     }
 
     private Set<UUID> askedCrops(String question, List<UUID> cropIds) {
@@ -182,8 +268,8 @@ public class AssistantService {
         return question.isEmpty() ? null : reader.cropIn(question, cropRepository.findAll());
     }
 
-    private AnswerDTO missing(Topic topic, Integer year, Farmer farmer, CropMetaData crop) {
-        return answerOf(topic).year(year).missingCrop(crop.getCropName())
+    private AnswerDTO missing(AnswerDTO.AnswerDTOBuilder answer, Farmer farmer, CropMetaData crop) {
+        return answer.missingCrop(crop.getCropName())
                 .missingCropDisplayName(cropNames.displayName(crop, farmer.getState())).rows(List.of()).build();
     }
 
@@ -198,7 +284,7 @@ public class AssistantService {
         var sown = cycles.getCropCyclesByYear(userId, year, null);
         Set<UUID> asked = askedCrops(question, sown.stream().map(c -> c.getCropId()).distinct().toList());
         CropMetaData missing = asked.isEmpty() ? otherCrop(question) : null;
-        if (missing != null) return missing(Topic.SOWN, year, farmer, missing);
+        if (missing != null) return missing(answerOf(Topic.SOWN).year(year), farmer, missing);
         return answerOf(Topic.SOWN).year(year).onlyTheseCrops(asked.isEmpty() ? null : true).rows(sown.stream()
                 .filter(c -> asked.isEmpty() || asked.contains(c.getCropId()))
                 .map(c -> AnswerRowDTO.builder().cropName(c.getCropName()).cropDisplayName(c.getCropDisplayName())
@@ -222,13 +308,13 @@ public class AssistantService {
 
     private AnswerDTO unpaid(UUID userId) {
         List<InvestmentDTO> open = openExpenses(userId);
-        return answerOf(Topic.UNPAID).unpaid(sum(open, InvestmentDTO::getRemainingAmount))
+        return answerOf(Topic.UNPAID).unpaid(Money.sum(open, InvestmentDTO::getRemainingAmount))
                 .rows(open.stream().limit(MAX_ROWS).map(i -> AnswerRowDTO.builder()
                         .cropName(i.getCropName()).cropDisplayName(i.getCropDisplayName()).name(i.getDescription())
                         .workers(workers.getWorkersByInvestment(userId, i.getInvestmentId()).stream()
                                 .filter(w -> !w.isPaymentDone()).map(WorkerDTO::getName).toList())
                         .date(i.getDate() == null ? null : LocalDate.parse(i.getDate()))
-                        .amount(money(i.getRemainingAmount())).build()).toList())
+                        .amount(Money.of(i.getRemainingAmount())).build()).toList())
                 .build();
     }
 
@@ -237,7 +323,7 @@ public class AssistantService {
     private List<LoanTransactionDTO> openLoans(UUID userId, Farmer farmer, boolean given) {
         return loans.getLoansByFarmerAndType(userId, farmer.getId(), given).stream()
                 .filter(l -> !Boolean.TRUE.equals(l.getIsClosed()))
-                .sorted(Comparator.comparing((LoanTransactionDTO l) -> money(l.getRemainingPrincipal())).reversed())
+                .sorted(Comparator.comparing((LoanTransactionDTO l) -> Money.of(l.getRemainingPrincipal())).reversed())
                 .toList();
     }
 
@@ -256,30 +342,16 @@ public class AssistantService {
     }
 
     private BigDecimal principal(List<LoanTransactionDTO> open) {
-        return sum(open, LoanTransactionDTO::getRemainingPrincipal);
+        return Money.sum(open, LoanTransactionDTO::getRemainingPrincipal);
     }
 
     private BigDecimal interest(List<LoanTransactionDTO> open) {
-        return sum(open, LoanTransactionDTO::getCurrentInterest);
+        return Money.sum(open, LoanTransactionDTO::getCurrentInterest);
     }
 
     private List<AnswerRowDTO> loanRows(List<LoanTransactionDTO> open) {
         return open.stream().limit(MAX_ROWS).map(l -> AnswerRowDTO.builder().name(l.getSource())
-                .date(l.getStartDate()).amount(money(l.getRemainingPrincipal()))
-                .interest(money(l.getCurrentInterest())).build()).toList();
-    }
-
-    // Amounts ----------------------------------------------------------------------------------------
-
-    private <T> BigDecimal add(List<T> list, Function<T, BigDecimal> value) {
-        return list.stream().map(value).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
-    }
-
-    private <T> BigDecimal sum(List<T> list, Function<T, Double> value) {
-        return add(list, item -> money(value.apply(item)));
-    }
-
-    private BigDecimal money(Double value) {
-        return BigDecimal.valueOf(value != null ? value : 0).setScale(2, RoundingMode.HALF_UP);
+                .date(l.getStartDate()).amount(Money.of(l.getRemainingPrincipal()))
+                .interest(Money.of(l.getCurrentInterest())).build()).toList();
     }
 }
