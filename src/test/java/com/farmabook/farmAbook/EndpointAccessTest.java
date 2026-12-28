@@ -22,6 +22,7 @@ class EndpointAccessTest {
     /** The same answer for everybody. Never add one that reads or changes data of a user. */
     private static final Set<String> SAME_FOR_ALL = Set.of(
             "AiController.getStatus",
+            "AppVersionController.getVersion",
             "CropMetaDataController.getCategories",
             "CropMetaDataController.getCrops",
             "ListingController.getFile",

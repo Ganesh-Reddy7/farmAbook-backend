@@ -47,6 +47,7 @@ public class SecurityConfig {
 
                         // Signup screen needs the role list before login
                         .requestMatchers(HttpMethod.GET, "/api/roles").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/app/version").permitAll()
 
                         // Everything else requires a valid JWT
                         .anyRequest().authenticated()

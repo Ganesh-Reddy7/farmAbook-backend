@@ -127,6 +127,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Maintain backward compatibility.
 - Handle HTTP status codes consistently.
 - Document API changes.
+- `GET /api/app/version` (public) gives `APP_OLDEST_VERSION`. Older apps only show "Please update", so raise it only after the new version is in the Play Store, and when an API change breaks older apps.
 - The app sends its language in `Accept-Language`. Use `CropNameService.displayName` for local crop names.
 
 ## Testing
