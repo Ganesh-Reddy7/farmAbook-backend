@@ -21,6 +21,11 @@ public class TractorSchedule {
 
     private Long tractorId;
 
+    /** What the tractor works with, if anything. */
+    @ManyToOne
+    @JoinColumn(name = "equipment_id")
+    private TractorEquipment equipment;
+
     private Long farmerId;
 
     private Long clientId;

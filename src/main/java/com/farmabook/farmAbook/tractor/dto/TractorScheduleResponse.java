@@ -1,12 +1,14 @@
 package com.farmabook.farmAbook.tractor.dto;
 
 import com.farmabook.farmAbook.tractor.enums.AreaUnit;
+import com.farmabook.farmAbook.tractor.enums.EquipmentType;
 import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
 
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -17,6 +19,9 @@ public class TractorScheduleResponse {
 
     private Long id;
     private Long tractorId;
+    private UUID equipmentId;
+    private EquipmentType equipmentType;
+    private String equipmentName;
     private Long farmerId;
     private Long clientId;
     private String jobType;

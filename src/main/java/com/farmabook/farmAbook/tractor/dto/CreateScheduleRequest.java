@@ -8,12 +8,15 @@ import org.jetbrains.annotations.NotNull;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 public class CreateScheduleRequest {
 
     @NotNull
     private Long tractorId;
+
+    private UUID equipmentId;
 
     @NotNull
     private Long farmerId;

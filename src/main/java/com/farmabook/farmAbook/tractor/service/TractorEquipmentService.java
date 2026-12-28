@@ -67,8 +67,8 @@ public class TractorEquipmentService {
         requireOwn(userId, id).setIsActive(false);
     }
 
-    /** The user's own equipment that was not removed, for a new return or expense. Null without an id. */
-    TractorEquipment findUsable(UUID userId, UUID id) {
+    /** The user's own equipment that was not removed, for a new return, expense or job. Null without an id. */
+    public TractorEquipment findUsable(UUID userId, UUID id) {
         return id == null ? null : requireUsable(userId, id);
     }
 

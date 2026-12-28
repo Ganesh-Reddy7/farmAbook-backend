@@ -1,6 +1,8 @@
 package com.farmabook.farmAbook.tractor.controller;
 
 import com.farmabook.farmAbook.common.dto.ApiResponse;
+import com.farmabook.farmAbook.common.exception.BusinessRuleException;
+import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.tractor.dto.CreateScheduleRequest;
 import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
@@ -36,8 +38,8 @@ public class TractorScheduleController {
                     null
             );
 
-        } catch (AccessDeniedException e) {
-            throw e; // let GlobalExceptionHandler return 403
+        } catch (AccessDeniedException | BusinessRuleException | ResourceNotFoundException e) {
+            throw e; // let GlobalExceptionHandler return 403, 409 or 404
         } catch (Exception e) {
             return ApiResponseUtil.error(
                     HttpStatus.INTERNAL_SERVER_ERROR,

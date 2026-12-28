@@ -4,6 +4,8 @@ import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.identity.entity.User;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
+import com.farmabook.farmAbook.tractor.entity.TractorClient;
+import com.farmabook.farmAbook.tractor.enums.ClientType;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * What equipment earns and costs, over HTTP.
- * Needs Postgres with db/2027-01-01-tractor-equipment.sql applied. Everything is rolled back.
+ * Needs Postgres with db/2027-01-01-tractor-equipment.sql and db/2027-01-02-schedule-equipment.sql applied. Everything is rolled back.
  */
 @SpringBootTest(properties = "mandi.feed.api-key=")
 @AutoConfigureMockMvc
@@ -137,6 +139,33 @@ class TractorEquipmentFlowTest {
         JsonNode changed = response("GET", "/tractor-equipment", null).get(0);
         assertThat(changed.at("/name").asText()).isEqualTo("Ridger");
         assertThat(changed.at("/purchaseDate").asText()).isEqualTo("2024-05-01");
+    }
+
+    @Test
+    void aPlannedJobKeepsItsEquipment() throws Exception {
+        String tool = add("ROTAVATOR", "Blue one");
+        TractorClient client = new TractorClient();
+        client.setFarmer(db.find(Farmer.class, farmer));
+        client.setName("Ramesh");
+        client.setClientType(ClientType.NORMAL);
+        db.persist(client);
+        Map<String, Object> job = new HashMap<>(Map.of("farmerId", farmer, "tractorId", tractor,
+                "clientId", client.getId(), "area", 2, "areaUnit", "ACRE", "ratePerAcre", 1200,
+                "jobType", "Tilling", "scheduleDateTime", "2026-12-30T09:00:00", "equipmentId", tool));
+        ok("POST", "/tractor/schedule", job);
+        response("DELETE", "/tractor-equipment/" + tool, null);
+
+        // A job planned before the equipment was removed still names it; a new one is refused
+        JsonNode planned = response("GET", "/tractor/schedule/farmer/" + farmer, null).get(0);
+        assertThat(planned.at("/equipmentId").asText()).isEqualTo(tool);
+        assertThat(planned.at("/equipmentType").asText()).isEqualTo("ROTAVATOR");
+        assertThat(planned.at("/equipmentName").asText()).isEqualTo("Blue one");
+        assertThat(send("POST", "/tractor/schedule", job).getStatus()).isEqualTo(409);
+
+        job.remove("equipmentId");
+        ok("POST", "/tractor/schedule", job);
+        assertThat(response("GET", "/tractor/schedule/farmer/" + farmer, null).get(1).at("/equipmentId").isNull())
+                .isTrue();
     }
 
     private String add(String type, String name) throws Exception {

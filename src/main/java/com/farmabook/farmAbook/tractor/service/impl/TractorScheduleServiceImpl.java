@@ -6,6 +6,7 @@ import com.farmabook.farmAbook.tractor.dto.CreateScheduleRequest;
 import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
 import com.farmabook.farmAbook.tractor.entity.TractorClient;
+import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
 import com.farmabook.farmAbook.tractor.entity.TractorSchedule;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
 import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
@@ -13,6 +14,7 @@ import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorScheduleRepository;
 import com.farmabook.farmAbook.tractor.service.DieselRateService;
+import com.farmabook.farmAbook.tractor.service.TractorEquipmentService;
 import com.farmabook.farmAbook.tractor.service.TractorScheduleService;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -36,6 +38,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
     private final TractorRepository tractorRepository;
     private final DieselRateService dieselRateService;
     private final FarmerAccessService farmerAccessService;
+    private final TractorEquipmentService equipmentService;
     private static final BigDecimal FUEL_PER_ACRE = BigDecimal.valueOf(3);
 
     @Override
@@ -46,6 +49,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
                     .orElseThrow(() -> new EntityNotFoundException("Tractor not found"));
             farmerAccessService.requireOwnFarmer(userId, tractor.getFarmer().getId());
         }
+        TractorEquipment equipment = equipmentService.findUsable(userId, request.getEquipmentId());
 
         BigDecimal acres = BigDecimal.valueOf(
                 request.getAreaUnit().toAcres(request.getArea().doubleValue())
@@ -71,6 +75,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
         TractorSchedule schedule = new TractorSchedule();
         schedule.setTractorId(request.getTractorId());
+        schedule.setEquipment(equipment);
         schedule.setFarmerId(request.getFarmerId());
         schedule.setClientId(client.getId());
 
@@ -176,7 +181,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
         BigDecimal expectedFuelCost = s.getExpectedFuelLitres()
                 .multiply(dieselRate);
 
-        return TractorScheduleResponse.builder()
+        var response = TractorScheduleResponse.builder()
                 .id(s.getId())
                 .tractorId(s.getTractorId())
                 .farmerId(s.getFarmerId())
@@ -195,8 +200,14 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
                 .expectedJobCost(s.getExpectedJobCost())
                 .expectedFuelLitres(s.getExpectedFuelLitres())
                 .expectedFuelCost(expectedFuelCost)
-                .elapsedSeconds(elapsedSeconds(s))
-                .build();
+                .elapsedSeconds(elapsedSeconds(s));
+        TractorEquipment equipment = s.getEquipment();
+        if (equipment != null) {
+            response.equipmentId(equipment.getId())
+                    .equipmentType(equipment.getType())
+                    .equipmentName(equipment.getName());
+        }
+        return response.build();
     }
 
     // A job is only updated when its status changes, so updatedAt is when it was started

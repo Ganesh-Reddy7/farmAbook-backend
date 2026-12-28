@@ -171,10 +171,13 @@ class TractorOwnershipTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"POST, /api/tractor-activities/create", "POST, /api/tractor-expenses", "PUT, /api/tractor-activities/12/equipment"})
+    @CsvSource({"POST, /api/tractor-activities/create", "POST, /api/tractor-expenses", "PUT, /api/tractor-activities/12/equipment",
+            "POST, /api/tractor/schedule"})
     void someoneElsesEquipmentIsForbidden(String method, String url) throws Exception {
         String json = """
-                {"farmerId":1,"tractorId":10,"equipmentId":"%s","amountEarned":100,"cost":10}""".formatted(OTHER_TOOL);
+                {"farmerId":1,"tractorId":10,"equipmentId":"%s","amountEarned":100,"cost":10,
+                 "clientId":11,"area":1,"areaUnit":"ACRE","ratePerAcre":10,
+                 "jobType":"PLOUGH","scheduleDateTime":"2026-12-30T09:00:00"}""".formatted(OTHER_TOOL);
         call(OWNER, method, url, json).andExpect(status().isForbidden());
         verifyNothingChanged();
     }
