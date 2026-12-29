@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest` and `TractorFuelFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest` and `WeatherFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -30,6 +30,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
 | `loan`, `tractor` | One feature each |
+| `weather` | Forecast of a place and what it means for farm work |
 | `ai` | "Ask Agrivo": farmers ask about their own records |
 | `legacy` | Old crops, returns and reports. Do not extend; to be retired |
 
@@ -63,6 +64,15 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Prices are in `mandi_daily_prices`. `mandi_items` is a commodity with its variety and grade; `item_no` and `market_no` are short numbers to save space and never leave the database, the API uses UUIDs. `mandi_prices` is the old table and is no longer read.
 - `mandi_farm_crops` says which other crops a farmer can have sown to get a price (the app shows them under "My crops"). Crops named like the `crop_id` need no row.
 - Give a `mandi_commodities` row a `crop_id` only when its price is for the crop as farmers sell it (not milled rice, dal or dry chilli): the E-Market suggests prices from it through `PriceReference`.
+
+## Weather
+
+- `GET /api/weather` gives the forecast with advice for where the farmer lives, or for a `subDistrictId` or `districtId`. They are two parameters because many districts have the same UUID as a mandal.
+- `WeatherFeedClient` asks open-meteo.com. It is free only for non-commercial use (below 10,000 calls a day); with a paid plan set `WEATHER_URL` and `WEATHER_API_KEY`. The licence (CC BY 4.0) needs the source line in the app.
+- Only a position rounded to 0.05 degrees leaves the backend, never who asks. Never log the address. `ForecastStore` keeps a forecast for an hour, shared by neighbours, and uses it for up to 12 hours while the source is down.
+- `GET /api/weather/heavy-rain` is public, because phones ask every 3 hours in the background and a login lasts only an hour. It gives nothing about users, and loads forecasts only for places with farmers; keep both.
+- The advice are fixed rules in `FarmAdvisor`, no AI. Change its limits only together with `FarmAdvisorTest`.
+- Positions of `districts` and `sub_districts` come from GeoNames. A mandal without one uses its district.
 
 ## Tractor equipment
 

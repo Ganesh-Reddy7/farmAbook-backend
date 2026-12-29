@@ -37,7 +37,8 @@ class EndpointAccessTest {
             "PasswordResetController.resetPassword", // needs the code of the user
             "RoleController.getSignupRoles",
             "UserController.login",
-            "UserController.registerUser");
+            "UserController.registerUser",
+            "WeatherController.getHeavyRain");
 
     @Test
     void everyEndpointLooksAtTheUserOrARole() throws Exception {

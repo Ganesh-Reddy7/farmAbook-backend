@@ -48,6 +48,8 @@ public class SecurityConfig {
                         // Signup screen needs the role list before login
                         .requestMatchers(HttpMethod.GET, "/api/roles").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/app/version").permitAll()
+                        // Phones ask in the background, when the login is over
+                        .requestMatchers(HttpMethod.GET, "/api/weather/heavy-rain").permitAll()
 
                         // Everything else requires a valid JWT
                         .anyRequest().authenticated()

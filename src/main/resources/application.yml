@@ -67,6 +67,13 @@ diesel:
     url: ${DIESEL_PRICE_URL:https://raw.githubusercontent.com/SHN2004/OpenFuel/main/prices.json}
     every: PT6H
 
+weather:
+  feed:
+    # Forecasts of open-meteo.com. Free without a key for up to 10,000 calls a day, but only for non-commercial use.
+    # With a paid plan set the address of customer-api.open-meteo.com and the key.
+    url: ${WEATHER_URL:https://api.open-meteo.com/v1/forecast}
+    api-key: ${WEATHER_API_KEY:}
+
 ai:
   # Finds the topic of a farmer's question. Runs on our own computer: https://ollama.com
   ollama:
