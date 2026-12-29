@@ -226,6 +226,29 @@ class NewsFlowTest {
     }
 
     @Test
+    void notifiesAboutCropsAndSchemesOnce() throws Exception {
+        source("First", "en");
+        feeds.put("/First", item("Farmers get a new subsidy from the government scheme", "s", 3)
+                + item("Wheat farmers sow early", "w", 9) + item("Wheat farmers meet minister today", "late", 0)
+                + item("Dairy farmers ask for relief", "d", 4) + item("Wheat farmers wait for rain in old times", "old", 24 * 4));
+        load();
+        String since = "/alert?languages=en&since=";
+        Instant longAgo = Instant.now().minus(20, ChronoUnit.DAYS);
+
+        JsonNode schemes = news(since + longAgo);
+        assertThat(schemes.at("/news/url").asText()).as("without crops").isEqualTo("https://news.test/s");
+        assertThat(schemes.at("/more").asInt()).isZero();
+
+        sows("Wheat");
+        JsonNode mine = news(since + longAgo);
+        assertThat(mine.at("/news/url").asText()).as("own crops first").isEqualTo("https://news.test/w");
+        assertThat(mine.at("/more").asInt()).as("neither old, nor others, nor the very latest").isEqualTo(1);
+        assertThat(news(since + mine.at("/until").asText()).isNull()).as("only once").isTrue();
+        assertThat(news("/alert?languages=te&since=" + longAgo).isNull()).isTrue();
+        assertThat(send(HttpMethod.GET, since + "yesterday", user).getStatus()).isEqualTo(400);
+    }
+
+    @Test
     void keepsWhatSomebodySaved() throws Exception {
         source("First", "en");
         feeds.put("/First", item("Farmers save this", "1", 24 * 29) + item("Dairy news of old days", "2", 24 * 29));

@@ -34,6 +34,17 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, UUID> 
     Slice<NewsArticle> findAboutCrops(@Param("languages") Collection<String> languages, @Param("topic") NewsTopic topic,
                                       @Param("crops") Collection<String> crops, Pageable page);
 
+    /** About these crops or government schemes, newest first. */
+    @Query("""
+            select a from NewsArticle a
+            where a.source.enabled and a.language in :languages
+            and a.publishedAt > :after and a.publishedAt <= :until
+            and (a.topic = com.farmabook.farmAbook.news.enums.NewsTopic.SCHEMES
+                 or exists (select 1 from NewsArticle b join b.crops c where b = a and c in :crops))
+            order by a.publishedAt desc, a.id""")
+    List<NewsArticle> findForAlert(@Param("languages") Collection<String> languages, @Param("crops") Collection<String> crops,
+                                   @Param("after") Instant after, @Param("until") Instant until);
+
     @Query("""
             select a from NewsArticle a join SavedNews s on s.articleId = a.id
             where s.userId = :userId and a.source.enabled

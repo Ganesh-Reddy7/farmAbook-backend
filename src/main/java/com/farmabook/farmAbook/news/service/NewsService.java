@@ -4,6 +4,7 @@ import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.util.FinancialYear;
 import com.farmabook.farmAbook.cultivation.repository.ParcelCropCycleRepository;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
+import com.farmabook.farmAbook.news.dto.NewsAlertDTO;
 import com.farmabook.farmAbook.news.dto.NewsDTO;
 import com.farmabook.farmAbook.news.dto.NewsForYouDTO;
 import com.farmabook.farmAbook.news.dto.NewsPageDTO;
@@ -17,7 +18,10 @@ import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -29,6 +33,11 @@ public class NewsService {
 
     private static final int PAGE = 20;
     private static final int CROP_NEWS = 5;
+
+    /** Feeds are read every hour, so younger news may still be missing. It counts the next time. */
+    private static final Duration LATE = Duration.ofMinutes(90);
+    /** Older news is not worth a notification. */
+    private static final Duration ALERT_AGE = Duration.ofDays(2);
 
     private final NewsArticleRepository articles;
     private final SavedNewsRepository saved;
@@ -66,6 +75,20 @@ public class NewsService {
                 : page(userId, articles.findAboutCrops(languages, topic, crops, wanted));
     }
 
+    /** News since then about the crops of the farmer, which come first, and about schemes. Null if there is none. */
+    @Transactional(readOnly = true)
+    public NewsAlertDTO getAlert(UUID userId, Set<String> languages, Instant since) {
+        Instant now = Instant.now();
+        Instant until = now.minus(LATE);
+        Instant oldest = now.minus(ALERT_AGE);
+        Set<String> crops = cropsOf(userId);
+        List<NewsArticle> found = articles.findForAlert(languages, crops, since.isBefore(oldest) ? oldest : since, until);
+        if (found.isEmpty()) return null;
+        NewsArticle first = found.stream().filter(a -> !Collections.disjoint(a.getCrops(), crops)).findFirst()
+                .orElse(found.get(0));
+        return new NewsAlertDTO(toDto(first, false), found.size() - 1, until);
+    }
+
     @Transactional(readOnly = true)
     public NewsPageDTO getSaved(UUID userId, int page) {
         return page(userId, articles.findSaved(userId, PageRequest.of(Math.max(page, 0), PAGE)));
@@ -95,8 +118,11 @@ public class NewsService {
         List<UUID> ids = found.getContent().stream().map(NewsArticle::getId).toList();
         Set<UUID> kept = ids.isEmpty() ? Set.of() : saved.findSavedOf(userId, ids);
         return new NewsPageDTO(found.getContent().stream()
-                .map(a -> new NewsDTO(a.getId(), a.getTitle(), a.getPublisher(), a.getUrl(), a.getLanguage(), a.getTopic(),
-                        a.getCrops().stream().sorted().toList(), a.getPublishedAt(), kept.contains(a.getId())))
-                .toList(), found.hasNext());
+                .map(a -> toDto(a, kept.contains(a.getId()))).toList(), found.hasNext());
+    }
+
+    private static NewsDTO toDto(NewsArticle a, boolean saved) {
+        return new NewsDTO(a.getId(), a.getTitle(), a.getPublisher(), a.getUrl(), a.getLanguage(), a.getTopic(),
+                a.getCrops().stream().sorted().toList(), a.getPublishedAt(), saved);
     }
 }

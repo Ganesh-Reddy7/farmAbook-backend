@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.news.controller;
 
 import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
+import com.farmabook.farmAbook.news.dto.NewsAlertDTO;
 import com.farmabook.farmAbook.news.dto.NewsForYouDTO;
 import com.farmabook.farmAbook.news.dto.NewsPageDTO;
 import com.farmabook.farmAbook.news.enums.NewsTopic;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -45,6 +47,13 @@ public class NewsController {
             @RequestParam(defaultValue = "0") int page) {
         return ApiResponseUtil.success("News fetched successfully",
                 newsService.getNews(userId, languages, topic, myCrops, page));
+    }
+
+    /** For the notification of the phone: what is new for the farmer since then, or nothing. */
+    @GetMapping("/alert")
+    public ResponseEntity<ApiResponse<NewsAlertDTO>> getAlert(
+            @AuthenticationPrincipal UUID userId, @RequestParam Set<String> languages, @RequestParam Instant since) {
+        return ApiResponseUtil.success("News fetched successfully", newsService.getAlert(userId, languages, since));
     }
 
     @GetMapping("/saved")

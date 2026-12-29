@@ -82,6 +82,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `news_sources.terms` says what a publisher allows. Most are for non-commercial use or not confirmed; when Agrivo earns money, switch those off (`enabled`) unless they agreed. A new source needs its terms too.
 - `NewsSorter` sorts with the word lists in `resources/news/words.txt`, no AI. General feeds (`farming_only = false`) keep only farming news. Change the words together with `NewsSorterTest`.
 - News is deleted after 30 days, unless somebody saved it.
+- `GET /api/news/alert` answers the daily check of the phones: news since the last one about the farmer's crops and schemes. It leaves out the last 90 minutes, as feeds come in hourly; the phone sends `until` back as the next `since`, so nothing is missed or told twice.
 
 ## Tractor equipment
 
