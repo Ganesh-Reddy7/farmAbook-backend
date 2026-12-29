@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest` and `WeatherFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -31,6 +31,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
 | `loan`, `tractor` | One feature each |
 | `weather` | Forecast of a place and what it means for farm work |
+| `news` | Farming news of publishers' feeds, sorted by topic and crop |
 | `ai` | "Ask Agrivo": farmers ask about their own records |
 | `legacy` | Old crops, returns and reports. Do not extend; to be retired |
 
@@ -73,6 +74,14 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `GET /api/weather/heavy-rain` is public, because phones ask every 3 hours in the background, also when the login is over. It gives nothing about users, and loads forecasts only for places with farmers; keep both.
 - The advice are fixed rules in `FarmAdvisor`, no AI. Change its limits only together with `FarmAdvisorTest`.
 - Positions of `districts` and `sub_districts` come from GeoNames. A mandal without one uses its district.
+
+## News
+
+- `NewsImportJob` reads the RSS feeds in `news_sources` every hour (`NEWS_ENABLED=false` stops it). Tests must set `news.feed.enabled=false`, so that they never ask real publishers.
+- Store and show only headline, publisher, time and link, never the text or pictures of an article: the rights are the publisher's. The summary of a feed is only read for sorting.
+- `news_sources.terms` says what a publisher allows. Most are for non-commercial use or not confirmed; when Agrivo earns money, switch those off (`enabled`) unless they agreed. A new source needs its terms too.
+- `NewsSorter` sorts with the word lists in `resources/news/words.txt`, no AI. General feeds (`farming_only = false`) keep only farming news. Change the words together with `NewsSorterTest`.
+- News is deleted after 30 days, unless somebody saved it.
 
 ## Tractor equipment
 

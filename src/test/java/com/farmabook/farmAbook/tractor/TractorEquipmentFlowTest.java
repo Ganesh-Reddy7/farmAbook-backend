@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * What equipment earns and costs, over HTTP.
  * Needs Postgres with the files in db/ up to 2027-01-03-pause-tractor-job.sql applied. Everything is rolled back.
  */
-@SpringBootTest(properties = "mandi.feed.api-key=")
+@SpringBootTest(properties = {"mandi.feed.api-key=", "news.feed.enabled=false"})
 @AutoConfigureMockMvc
 @Transactional
 class TractorEquipmentFlowTest {

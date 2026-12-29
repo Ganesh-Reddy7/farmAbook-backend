@@ -1,0 +1,101 @@
+# Words that sort news. The headline counts most; the summary of a feed only helps when it has none.
+#
+# English words match whole words and their plural. Telugu and Hindi words match the start of a word, as endings are
+# added to them; one with a "!" matches only the whole word (सेब! is not सेबी).
+# Run NewsSorterTest after a change: it sorts real headlines.
+
+[FARMING]
+farmer, farming, farm, agriculture, agricultural, agri, agritech, agristack, agrochemical, crop, cropped, kharif, rabi, harvest, sowing, sown, acreage, horticulture, horticultural, irrigation, fertiliser, fertilizer, urea, pesticide, insecticide, crop protection, foodgrain, msp, minimum support price, mandi, apmc, dairy, livestock, cattle, poultry, fisheries, aquaculture, krishi, kisan, soil, pmfby, icar, fpo, plantation, sugar mill, stubble, plant protection, milk procurement, milk price
+రైతు, రైతన్న, అన్నదాత, కర్షక, వ్యవసాయ, సాగు!, సాగుకు, సాగులో, సాగును, సాగుపై, సాగుదారు, పంట, ఎరువు, యూరియా, విత్తన, పురుగుమందు, పురుగుల మందు, కలుపు, పాడి!, పశు, ధాన్యం, ఉద్యాన, నీటిపారుదల, సాగునీ, రబీ, ఖరీఫ్, యాసంగి, వానాకాలం, సస్యరక్షణ, అగ్రి, మద్దతు ధర, కౌలు, మత్స్య, ఆక్వా, కూరగాయల ధర, కూరగాయల సాగు
+किसान, कृषक, अन्नदाता, कृषि, खेत!, खेतों, खेती, फसल, बुवाई, बुआई, सिंचाई, खाद!, उर्वरक, फर्टिलाइजर, यूरिया, बीज!, बीजों, कीटनाशक, मंडी!, मंडियों, पशु, डेयरी, दूध, बागवानी, रबी!, खरीफ, गन्ना, गन्ने, मत्स्य, मछली पालन, एमएसपी, पराली, पैदावार, बकरी पालन, मुर्गी पालन, msp
+
+# News with one of these is left out, whatever else it says
+[NOT_FARMING]
+airstrike, ipo, box office, cricket, movie, horoscope, esports
+వండని వంట, సినిమా, క్రికెట్, రాశిఫల, ఐపీఎల్, స్టాక్ మార్కెట్
+हवाई हमल, आईपीओ, क्रिकेट, राशिफल, फिल्म, हाईकोर्ट बेंच
+
+[ANIMALS]
+dairy, milk, livestock, cattle, cow, buffalo, goat, sheep, poultry, chicken, egg, fisheries, fish, shrimp, prawn, aquaculture, animal, veterinary, fodder, curd
+పాడి!, పాల!, పాలు!, పశు, ఆవు, ఆవుల, గేదె, మేక!, మేకల, గొర్రె, కోళ్ల, కోడి!, కోడిగుడ్, గుడ్లు, గుడ్ల, పౌల్ట్రీ, మత్స్య, చేపల, రొయ్య, ఆక్వా, పశుగ్రాస
+दूध, डेयरी, पशु, गाय!, गायों, भैंस, बकरी, बकरियां, बकरियों, भेड़!, भेड़ों, मुर्गी, पोल्ट्री, अंडे, अंडा!, अंडों, मछली, मत्स्य, झींगा, बैल!, बैलों, चारा!, चारे!, goat farming
+
+[SCHEMES]
+scheme, subsidy, subsidies, subsidised, yojana, pm kisan, pmfby, crop insurance, msp, minimum support price, agristack, relief, compensation, loan waiver, farm loan, incentive, cabinet approves, cabinet approved, beneficiary, beneficiaries, procurement, employment guarantee, kisan credit card
+పథకం, పథకాల, పథకాన్ని, సబ్సిడీ, రాయితీ, రైతు భరోసా, రైతుబంధు, రైతుబీమా, రైతు బీమా, పంటల బీమా, పంట బీమా, పీఎం కిసాన్, అన్నదాత సుఖీభవ, పరిహారం, రుణమాఫీ, పంట రుణ, నజరానా, ప్రోత్సాహకం, మద్దతు ధర, కొనుగోలు కేంద్ర, అగ్రిస్టాక్, బోనస్, బీమా డబ్బు
+योजना, सब्सिडी, अनुदान, मुआवजा, मुआवजे, राहत!, बीमा, पीएम किसान, सम्मान निधि, कर्ज माफी, कर्जमाफी, एमएसपी, समर्थन मूल्य, किस्त, प्रोत्साहन, रोजगार गारंटी, लाभार्थि, msp, pmfby
+
+[PRICES]
+price, pricing, rate, costlier, dearer, market, mandi, auction, export, import, tariff, trade, quintal, duty, demand, stock limit, inflation, exporter
+ధర, రేటు, మార్కెట్, క్వింటా, ఎగుమతి, ఎగుమతు, దిగుమతి, దిగుమతు, వేలం, కిలో!, కొనుగోలు, కొనుగోళ్ల, వాణిజ్య ఒప్పంద, ట్రేడ్ డీల్
+भाव!, भावों, दाम!, दामों, कीमत, मंडी!, मंडियों, क्विंटल, निर्यात, आयात, नीलामी, महंगाई, बाजार!, बाजारों, मार्केट, कोटा!, msp
+
+[WEATHER]
+weather, rain, rainfall, monsoon, drought, flood, cyclone, hailstorm, snowfall, snow, fog, frost, heatwave, heat wave, cold wave, el nino, el niño, la nina, imd, reservoir, crop loss, crop damage, climate risk
+వర్షం, వర్షాల, వర్షాలు, వర్షపాత, వాన!, వానలు, వానల!, కరువు, వరద, తుఫాన్, తుపాను, తుఫాను, వడగళ్ల, వడగండ్ల, చలిగాలు, ఎండల!, వాతావరణ, పొగమంచు, అల్పపీడన, రుతుపవన, పంట నష్ట, హిమపాత, ఎల్ నినో, ఎల్‌నినో, el nino
+मौसम, बारिश, मानसून, मॉनसून, सूखा!, सूखे!, सूखाग्रस्त, बाढ़, चक्रवात, तूफान, ओलावृष्टि, ओले!, बर्फबारी, कोहरे, कोहरा, पाला!, पाले!, शीतलहर, लू!, ठंड, अल नीनो, आईएमडी, फसल नुकसान
+
+[CROP_CARE]
+pest, disease, insecticide, pesticide, fungicide, herbicide, weed, seed, hybrid, variety, varieties, sowing, soil, fertiliser, fertilizer, urea, nutrient, irrigation, organic, natural farming, plant protection, breeding, yield, cultivation, drone, mechanisation, farm machinery, icar, icrisat, stubble, spray
+తెగులు, తెగుళ్ల, పురుగు, సస్యరక్షణ, యాజమాన్య, కలుపు, విత్తన, ఎరువు, యూరియా, సేంద్రియ, ప్రకృతి వ్యవసాయ, సాగు పద్ధతి, సాగు విధాన, దిగుబడి, డ్రోన్, పిచికారీ, శాస్త్రవేత్త, పూత, నేల!, మినీకిట్
+रोग!, रोगों, कीट!, कीटों, कीटनाशक, खाद!, उर्वरक, यूरिया, बीज!, बीजों, किस्म, प्रजाति, बुवाई, बुआई, सिंचाई, मिट्टी, जैविक, नेचुरल फार्मिंग, प्राकृतिक, पैदावार, उपज, खरपतवार, ड्रोन, कृषि यंत्र, वैज्ञानिक, छिड़काव, पराली, धब्बे
+
+# <name shown by its picture> = <crop_name in the table crops>, ... : <words>
+[CROPS]
+Paddy = Rice : paddy, rice, basmati | వరి!, వరికి, వరిలో, వరిసాగు, వరి పంట, ధాన్యం, బియ్యం | धान!, चावल, बासमती
+Wheat = Wheat : wheat | గోధుమ | गेहूं, गेहूँ
+Maize = Maize : maize, corn | మొక్కజొన్న | मक्का!, मक्के
+Jowar = Sorghum : sorghum, jowar | జొన్న | ज्वार
+Bajra = Pearl Millet : bajra, pearl millet | సజ్జ!, సజ్జలు | बाजरा, बाजरे
+Millets = Finger Millet, Foxtail Millet, Little Millet, Kodo Millet, Kodo, Barnyard Millet, Proso Millet : millet, ragi, kodo, kutki | చిరుధాన్య, రాగులు, రాగి పంట, కొర్రలు | मोटे अनाज, रागी, मडुआ, कोदो, श्रीअन्न, श्री अन्न
+Barley = Barley : barley | బార్లీ | जौ!
+Cotton = Diploid Cotton, Tetraploid Cotton : cotton | పత్తి | कपास, रुई!, कॉटन
+Jute = Jute : jute | జనపనార | जूट
+Sugarcane = Sugarcane : sugarcane, cane price, sugar mill | చెరకు | गन्ना, गन्ने
+Groundnut = Groundnut : groundnut, peanut | వేరుశనగ, వేరుసెనగ, పల్లీ | मूंगफली
+Soyabean = Soybean : soybean, soyabean | సోయా | सोयाबीन
+Mustard = Indian Mustard, Rapeseed, Gobhi Sarson, Karan Rai : mustard, rapeseed | ఆవాలు, ఆవ పంట | सरसों
+Sunflower = Sunflower : sunflower | పొద్దుతిరుగుడు | सूरजमुखी
+Sesame = Sesame : sesame | నువ్వు | तिल!
+Castor = Castor : castor | ఆముదం, ఆముదాల | अरंडी
+Oil Palm = Oil Palm : oil palm, palm oil | ఆయిల్ పామ్, ఆయిల్‌పామ్, పామాయిల్ | पाम ऑयल, ऑयल पाम
+Bengal Gram = Chickpea : chickpea, chana, bengal gram, gram sowing, gram output, gram prices | శనగ, సెనగ | चना!, चने!
+Arhar Dal = Pigeon Pea : tur, arhar, pigeon pea, red gram | కంది!, కందులు, కందుల, కందిపప్పు | अरहर, तुअर, तूर!
+Green Gram = Mungbean : moong, green gram | పెసర | मूंग!
+Black Gram = Urdbean : urad, black gram | మినుము, మినుముల, మినప | उड़द
+Lentil = Lentil : lentil, masoor, masur | మసూర్ | मसूर
+Peas = Pea : yellow pea, green pea, field pea | బఠానీ | मटर
+Chilli = Chilli : chilli, chili | మిర్చి, మిరప | मिर्च
+Turmeric = Turmeric : turmeric | పసుపు | हल्दी
+Coriander = Coriander : coriander | ధనియా, కొత్తిమీర | धनिया
+Cumin = Cumin : cumin, jeera | జీలకర్ర | जीरा, जीरे
+Pepper = Black Pepper : black pepper | మిరియాల | काली मिर्च
+Cardamom = Small Cardamom, Large Cardamon : cardamom | యాలకు | इलायची
+Ginger = Ginger : ginger | అల్లం | अदरक
+Garlic = Garlic : garlic | వెల్లుల్లి | लहसुन
+Onion = Onion : onion | ఉల్లి | प्याज
+Potato = Potato : potato, potatoes | బంగాళాదుంప, ఆలుగడ్డ | आलू
+Tomato = Tomato : tomato, tomatoes | టమాట, టమోటా, టొమాట | टमाटर
+Brinjal = Brinjal : brinjal | వంకాయ | बैंगन
+Okra = Okra : okra | బెండ!, బెండకాయ | भिंडी
+Cauliflower = Cauliflower : cauliflower | కాలీఫ్లవర్ | फूलगोभी
+Cabbage = Cabbage : cabbage | క్యాబేజీ, క్యాబేజి | पत्ता गोभी, पत्तागोभी
+Mango = Mango : mango, mangoes | మామిడి | आम की खेती, आम के बाग, आम उत्पाद, आम का निर्यात, बथुआ आम, अल्फांसो
+Banana = Banana : banana | అరటి | केला!, केले!
+Lemon = Acid Lime, Lemon : lemon, acid lime | నిమ్మ | नींबू
+Orange = Sweet Orange, Mosami, Mandarin : sweet orange, mosambi, orange grower | బత్తాయి, నారింజ, కమలా | मौसंबी, संतरा, संतरे
+Papaya = Papaya : papaya | బొప్పాయి | पपीता, पपीते
+Pomegranate = Pomegranate : pomegranate | దానిమ్మ | अनार!
+Guava = Guava : guava | జామ!, జామకాయ | अमरूद
+Grapes = Grapes : grape | ద్రాక్ష | अंगूर
+Apple = Apple : apple | ఆపిల్ | सेब!, सेबों
+Watermelon = Watermelon : watermelon | పుచ్చకాయ | तरबूज
+Coconut = Coconut : coconut, copra | కొబ్బరి | नारियल, खोपरा
+Cashew = Cashew : cashew | జీడి | काजू
+Tobacco = Tobacco : tobacco | పొగాకు | तंबाकू
+Tea = Tea : tea | తేయాకు | चाय!
+Coffee = Coffee : coffee | కాఫీ | कॉफी
+Rubber = Rubber : rubber | రబ్బరు | रबर
+Makhana = Makhana; Prickly Waterlily : makhana | మఖానా | मखाना
+Marigold = Marigold : marigold | బంతి పూల, బంతిపూల | गेंदे, गेंदा
+Moringa = Moringa : moringa, drumstick | మునగ | सहजन

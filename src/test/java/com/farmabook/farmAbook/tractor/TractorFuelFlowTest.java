@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Diesel prices, estimates and the diesel of single jobs, over HTTP.
  * Needs Postgres with the files in db/ up to 2027-01-05-tractor-fuel-checks.sql applied. Everything is rolled back.
  */
-@SpringBootTest(properties = {"mandi.feed.api-key=", "diesel.feed.url="})
+@SpringBootTest(properties = {"mandi.feed.api-key=", "diesel.feed.url=", "news.feed.enabled=false"})
 @AutoConfigureMockMvc
 @Transactional
 class TractorFuelFlowTest {

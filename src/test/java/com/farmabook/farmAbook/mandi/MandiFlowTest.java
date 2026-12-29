@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * From the feed to the app, with a local stand-in for data.gov.in.
  * Needs Postgres with the files in db/ applied. Everything is rolled back.
  */
-@SpringBootTest(properties = "mandi.feed.api-key=test-key")
+@SpringBootTest(properties = {"mandi.feed.api-key=test-key", "news.feed.enabled=false"})
 @AutoConfigureMockMvc
 @Transactional
 class MandiFlowTest {

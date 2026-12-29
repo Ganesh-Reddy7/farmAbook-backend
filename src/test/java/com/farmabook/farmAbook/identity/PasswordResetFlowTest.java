@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Needs Postgres with the files in db/ applied. The codes are saved in their own
  * transactions, so the user of the test is deleted afterwards.
  */
-@SpringBootTest
+@SpringBootTest(properties = "news.feed.enabled=false")
 @AutoConfigureMockMvc
 class PasswordResetFlowTest {
 

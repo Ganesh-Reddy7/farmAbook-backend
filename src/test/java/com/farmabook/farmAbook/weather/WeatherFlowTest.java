@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Weather over HTTP, with a stand-in for open-meteo.com that moves a real answer to the present day.
  * Needs Postgres with the files in db/ up to 2027-01-06-weather.sql applied. Everything is rolled back.
  */
-@SpringBootTest(properties = {"mandi.feed.api-key=", "diesel.feed.url="})
+@SpringBootTest(properties = {"mandi.feed.api-key=", "diesel.feed.url=", "news.feed.enabled=false"})
 @AutoConfigureMockMvc
 @Transactional
 class WeatherFlowTest {

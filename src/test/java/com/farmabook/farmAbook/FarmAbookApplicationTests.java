@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"mandi.feed.api-key=", "app.oldest-version=1.4.0"})
+@SpringBootTest(properties = {"mandi.feed.api-key=", "app.oldest-version=1.4.0", "news.feed.enabled=false"})
 @AutoConfigureMockMvc
 class FarmAbookApplicationTests {
 

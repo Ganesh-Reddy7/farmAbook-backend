@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:media="http://search.yahoo.com/mrss/" version="2.0"><channel><title>Test</title><link>https://news.test</link>
+<item><title><![CDATA[प्याज के दाम धड़ाम! ₹5,000 से ₹1,500 क्विंटल पहुंचा भाव]]></title>
+<link>https://news.test/onion?utm_source=rssfeed</link>
+<description><![CDATA[<p>मंडी में <b>प्याज</b></p>]]></description>
+<media:title>Not the headline</media:title><pubDate>2026-12-29T11:30:29+05:30</pubDate></item>
+<item><title>थर्मोडिन : पौधों की सुरक्षा का एक गैर&amp;#45;रासायनिक तरीका</title><link>https://news.test/a?id=5&amp;utm_medium=rss</link>
+<pubDate>Mon, 28 Dec 2026 18:20:42 +0530</pubDate></item>
+<item><title>No link</title></item>
+<item><title>Bad link</title><link>javascript:alert(1)</link></item>
+<item><title>बिना तारीख</title><link>https://news.test/b</link></item>
+</channel></rss>
