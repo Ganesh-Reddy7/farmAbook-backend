@@ -1,7 +1,6 @@
 package com.farmabook.farmAbook.identity.service;
 
 import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
-import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.farmer.service.FarmerService;
@@ -44,7 +43,7 @@ class UserServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private FarmerService farmerService;
     @Mock private FarmerRepository farmerRepository;
-    @Mock private JwtUtil jwtUtil;
+    @Mock private LoginService loginService;
     @Mock private LoginAttemptService loginAttemptService;
     @Mock private ProfileCompletionService profileCompletionService;
 

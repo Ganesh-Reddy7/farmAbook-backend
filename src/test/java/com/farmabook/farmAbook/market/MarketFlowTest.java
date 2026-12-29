@@ -81,6 +81,7 @@ class MarketFlowTest {
         bala = addUser("Bala", 2, true);
         buyer = addUser("Buyer", 3, false);
         admin = addUser("Admin", 4, false);
+        addRole(admin, "ADMIN");
         ok(buyer, "PUT", "/profile", Map.of("displayName", "Sri Mills", "buyerType", "MILLER", "address", "1 Mill Road, Mallapur - 504001",
                 "districtId", village.getSubDistrict().getDistrict().getId(), "upiId", "mill@bank"));
         ok(buyer, "POST", "/profile/verification", Map.of("documentType", "GST", "image", PICTURE));
@@ -290,6 +291,7 @@ class MarketFlowTest {
         assertThat(call(buyer, "GET", "/admin/inspections", null)).isEqualTo(403);
         assertThat(ok(admin, "GET", "/admin/inspections", null)).isNotEmpty();
         inspector = addUser("Inspector", 5, false);
+        addRole(inspector, "QUALITY_INSPECTOR");
         JsonNode request = null;
         for (JsonNode row : ok(inspector, "GET", "/admin/inspections", null)) {
             if (row.at("/listing/id").asText().equals(a.toString())) request = row;
@@ -322,6 +324,7 @@ class MarketFlowTest {
         assertThat(call(buyer, "GET", "/admin/inspections/done", null)).isEqualTo(403);
         UUID first = inspector;
         inspector = addUser("Second", 6, false);
+        addRole(inspector, "QUALITY_INSPECTOR");
         assertThat(ok(inspector, "GET", "/admin/inspections/done", null).at("/items")).as("of others").isEmpty();
         inspector = first;
 
@@ -356,6 +359,7 @@ class MarketFlowTest {
         String a = addListing(anil, 30, 2000);
         ok(anil, "POST", "/listings/" + a + "/inspection", null);
         inspector = anil;
+        addRole(anil, "QUALITY_INSPECTOR");
         assertThat(call(anil, "POST", "/admin/inspections/" + a, Map.of("passed", true, "note", "Good"))).isEqualTo(409);
     }
 
@@ -377,6 +381,14 @@ class MarketFlowTest {
         }
         db.flush();
         return user.getUserId();
+    }
+
+    /** The backend asks the database for the roles, not the login. */
+    private void addRole(UUID user, String role) {
+        db.createNativeQuery("""
+                insert into user_roles (user_role_id, user_id, role_id, granted_at)
+                select gen_random_uuid(), ?, role_id, now() from roles where name = ?""")
+                .setParameter(1, user).setParameter(2, role).executeUpdate();
     }
 
     private Map<String, Object> listing(int quantity, int price) {

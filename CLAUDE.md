@@ -70,7 +70,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `GET /api/weather` gives the forecast with advice for where the farmer lives, or for a `subDistrictId` or `districtId`. They are two parameters because many districts have the same UUID as a mandal.
 - `WeatherFeedClient` asks open-meteo.com. It is free only for non-commercial use (below 10,000 calls a day); with a paid plan set `WEATHER_URL` and `WEATHER_API_KEY`. The licence (CC BY 4.0) needs the source line in the app.
 - Only a position rounded to 0.05 degrees leaves the backend, never who asks. Never log the address. `ForecastStore` keeps a forecast for an hour, shared by neighbours, and uses it for up to 12 hours while the source is down.
-- `GET /api/weather/heavy-rain` is public, because phones ask every 3 hours in the background and a login lasts only an hour. It gives nothing about users, and loads forecasts only for places with farmers; keep both.
+- `GET /api/weather/heavy-rain` is public, because phones ask every 3 hours in the background, also when the login is over. It gives nothing about users, and loads forecasts only for places with farmers; keep both.
 - The advice are fixed rules in `FarmAdvisor`, no AI. Change its limits only together with `FarmAdvisorTest`.
 - Positions of `districts` and `sub_districts` come from GeoNames. A mandal without one uses its district.
 
@@ -140,7 +140,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Endpoints that still receive a Long `farmerId` check it with `FarmerAccessService.requireOwnFarmer`. Lists of all farmers or users and deleting them need `ADMIN`. `EndpointAccessTest` fails for an endpoint that looks at neither the user nor a role.
 - Logins are signed with `JWT_SECRET` (32 characters or more), from the environment or `local.properties`. Without it every restart logs everybody out.
 - Forgot password (`PasswordResetService`): a one-time code by email or from an admin. Its public endpoints must answer the same for unknown phone numbers. Emails need `MAIL_USERNAME` and `MAIL_PASSWORD` (Gmail app password) in the environment or `local.properties`; texts are in `resources/mail`. Never log codes or addresses.
-- `LoginCheck` runs with every request: a password reset or closed account ends all logins with 401 `SESSION_ENDED`.
+- A login lasts 30 days (`LoginService`). The app renews it once a day with `POST /api/users/me/login/renew`; it keeps its id. `POST /api/users/me/logout` ends one login (`ended_logins`).
+- `LoginCheck` runs with every request: a reset or changed password, a closed account and signing out end logins with 401 `SESSION_ENDED`. It also reads the roles from the database, as those in a login can be weeks old. Changing the password answers with a new login for that phone.
 - Expose UUIDs in new endpoints, never Long IDs. `legacyFarmerId` in the login response is a temporary exception for legacy endpoints.
 - Return `ApiResponse<T>` through `ApiResponseUtil` in new endpoints.
 - Put `@Valid` on every `@RequestBody`.

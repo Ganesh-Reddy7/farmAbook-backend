@@ -18,6 +18,9 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -89,6 +92,52 @@ class PasswordResetFlowTest {
     }
 
     @Test
+    void aRenewedLoginLastsLongerAndSigningOutEndsAllItsVersions() throws Exception {
+        String first = login("old-password");
+        String otherPhone = login("old-password");
+        Thread.sleep(1100); // the time in a login has no parts of a second
+        String renewed = newToken(call("/api/users/me/login/renew", Map.of(), first));
+        assertThat(jwtUtil.validateToken(renewed).getExpiration())
+                .isAfter(jwtUtil.validateToken(first).getExpiration())
+                .isAfter(Date.from(Instant.now().plus(Duration.ofDays(29))));
+        assertThat(myAccount(renewed).getStatus()).isEqualTo(200);
+
+        assertThat(call("/api/users/me/logout", Map.of(), renewed).getStatus()).isEqualTo(200);
+        assertThat(myAccount(renewed).getContentAsString()).contains("SESSION_ENDED");
+        assertThat(myAccount(first).getStatus()).isEqualTo(401);
+        assertThat(call("/api/users/me/login/renew", Map.of(), first).getStatus()).isEqualTo(401);
+        assertThat(myAccount(otherPhone).getStatus()).isEqualTo(200);
+        assertThat(call("/api/users/me/login/renew", Map.of(), null).getStatus()).isEqualTo(403);
+        db.update("delete from ended_logins where login_id = ?",
+                UUID.fromString(jwtUtil.validateToken(first).getId()));
+    }
+
+    @Test
+    void changingThePasswordEndsTheOtherPhones() throws Exception {
+        String mine = login("old-password");
+        String otherPhone = login("old-password");
+        Thread.sleep(1100);
+        String next = newToken(call("/api/users/me/password",
+                Map.of("currentPassword", "old-password", "newPassword", "new-password"), mine));
+        assertThat(myAccount(otherPhone).getStatus()).isEqualTo(401);
+        assertThat(myAccount(mine).getStatus()).isEqualTo(401);
+        assertThat(myAccount(next).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void rolesCountAsTheyAreNow() throws Exception {
+        UUID user = db.queryForObject("select user_id from users where phone = ?", UUID.class, PHONE);
+        // An admin role that was taken away after the login
+        assertThat(call("/api/password-reset/admin-code", Map.of("phone", PHONE), token(user, "ADMIN")).getStatus())
+                .isEqualTo(403);
+    }
+
+    private String newToken(MockHttpServletResponse response) throws Exception {
+        assertThat(response.getStatus()).isEqualTo(200);
+        return json.readTree(response.getContentAsString()).at("/response/token").asText();
+    }
+
+    @Test
     void aCodeStopsWorkingAfterFiveWrongTries() throws Exception {
         String code = requestCode();
         String wrong = code.equals("111111") ? "222222" : "111111";
@@ -141,6 +190,9 @@ class PasswordResetFlowTest {
         assertThat(call("/api/password-reset/admin-code", Map.of("phone", PHONE), token(user, "FARMER")).getStatus())
                 .isEqualTo(403);
 
+        db.update("""
+                insert into user_roles (user_role_id, user_id, role_id, granted_at)
+                select gen_random_uuid(), ?, role_id, now() from roles where name = 'ADMIN'""", user);
         String admin = token(user, "ADMIN");
         assertThat(call("/api/password-reset/admin-code", Map.of("phone", "0000000418"), admin).getStatus())
                 .isEqualTo(404);

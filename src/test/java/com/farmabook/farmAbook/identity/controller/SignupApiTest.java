@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.identity.controller;
 
+import com.farmabook.farmAbook.identity.service.LoginService;
 import com.farmabook.farmAbook.common.config.SecurityConfig;
 import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
 import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
@@ -38,6 +39,7 @@ class SignupApiTest {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private RoleRepository roleRepository;
     @MockitoBean private UserService userService;
+    @MockitoBean private LoginService loginService;
     @MockitoBean private UserPhotoService userPhotoService;
 
     @Test

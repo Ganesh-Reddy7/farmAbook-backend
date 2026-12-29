@@ -6,15 +6,17 @@ import com.farmabook.farmAbook.identity.service.UserPhotoService;
 import com.farmabook.farmAbook.identity.dto.AccountUpdateDTO;
 import com.farmabook.farmAbook.identity.dto.PasswordChangeDTO;
 import com.farmabook.farmAbook.common.dto.ApiResponse;
-import com.farmabook.farmAbook.common.security.JwtUtil;
+import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.identity.dto.AuthResponse;
 import com.farmabook.farmAbook.identity.dto.LoginRequestDto;
+import com.farmabook.farmAbook.identity.dto.LoginTokenDTO;
 import com.farmabook.farmAbook.identity.dto.RoleAssignmentRequestDTO;
 import com.farmabook.farmAbook.identity.entity.Role;
 import com.farmabook.farmAbook.identity.dto.SignupRequestDTO;
 import com.farmabook.farmAbook.identity.dto.SignupResponseDTO;
 import com.farmabook.farmAbook.identity.dto.UserDTO;
+import com.farmabook.farmAbook.identity.service.LoginService;
 import com.farmabook.farmAbook.identity.service.UserService;
 
 import jakarta.validation.Valid;
@@ -43,7 +45,7 @@ public class UserController {
     private UserPhotoService userPhotoService;
 
     @Autowired
-    private JwtUtil jwtUtil;
+    private LoginService loginService;
 
 
     // Register User
@@ -103,11 +105,29 @@ public class UserController {
     }
 
     @PostMapping("/me/password")
-    public ResponseEntity<ApiResponse<Void>> changeMyPassword(
+    public ResponseEntity<ApiResponse<LoginTokenDTO>> changeMyPassword(
             @AuthenticationPrincipal UUID userId,
+            @RequestAttribute(name = JwtAuthenticationFilter.LOGIN_ID, required = false) UUID loginId,
             @RequestBody @Valid PasswordChangeDTO request) {
-        userService.changePassword(userId, request);
-        return ApiResponseUtil.success("Password changed successfully", null);
+        return ApiResponseUtil.success("Password changed successfully",
+                new LoginTokenDTO(userService.changePassword(userId, request, loginId)));
+    }
+
+    // The app calls this once a day, so whoever uses it stays logged in
+    @PostMapping("/me/login/renew")
+    public ResponseEntity<ApiResponse<LoginTokenDTO>> renewMyLogin(
+            @AuthenticationPrincipal UUID userId,
+            @RequestAttribute(name = JwtAuthenticationFilter.LOGIN_ID, required = false) UUID loginId) {
+        return ApiResponseUtil.success("Login renewed", new LoginTokenDTO(loginService.renew(userId, loginId)));
+    }
+
+    // Ends only the login of this phone
+    @PostMapping("/me/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @AuthenticationPrincipal UUID userId,
+            @RequestAttribute(name = JwtAuthenticationFilter.LOGIN_ID, required = false) UUID loginId) {
+        loginService.end(loginId);
+        return ApiResponseUtil.success("Logged out", null);
     }
 
     // The response is null when there is no photo

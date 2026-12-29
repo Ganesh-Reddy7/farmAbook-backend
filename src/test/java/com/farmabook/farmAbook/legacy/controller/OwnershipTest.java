@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.legacy.controller;
 
+import com.farmabook.farmAbook.identity.service.LoginService;
 import com.farmabook.farmAbook.common.config.SecurityConfig;
 import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.security.JwtUtil;
@@ -70,6 +71,7 @@ class OwnershipTest {
     @MockitoBean private ReturnEntryRepository returnRepository;
     @MockitoBean private FarmerService farmerService;
     @MockitoBean private UserService userService;
+    @MockitoBean private LoginService loginService;
     @MockitoBean private UserPhotoService userPhotoService;
 
     @BeforeEach

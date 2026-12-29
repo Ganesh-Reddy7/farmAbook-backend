@@ -35,7 +35,13 @@ public class JwtUtil {
     }
 
     public String generateToken(String subject, Set<String> roles, long minutes) {
+        return generateToken(subject, roles, minutes, UUID.randomUUID());
+    }
+
+    /** @param loginId stays the same when a login is renewed */
+    public String generateToken(String subject, Set<String> roles, long minutes, UUID loginId) {
         return Jwts.builder()
+                .setId(loginId.toString())
                 .setSubject(subject)
                 .claim("roles", roles)
                 .setIssuedAt(new Date())

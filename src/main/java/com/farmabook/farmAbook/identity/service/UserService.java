@@ -6,7 +6,6 @@ import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.exception.AccountDisabledException;
 import com.farmabook.farmAbook.common.exception.BadCredentialsException;
 import com.farmabook.farmAbook.common.exception.DuplicateResourceException;
-import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.farmer.service.FarmerService;
 import com.farmabook.farmAbook.identity.dto.AuthResponse;
@@ -28,6 +27,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -48,7 +48,7 @@ public class UserService {
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
-    private JwtUtil jwtUtil;
+    private LoginService loginService;
     @Autowired
     private LoginAttemptService loginAttemptService;
     @Autowired
@@ -174,7 +174,7 @@ public class UserService {
 
         loginAttemptService.recordSuccess(phone);
 
-        String token = jwtUtil.generateToken(user.getUserId().toString(), user.getRoleNames(), 60);
+        String token = loginService.start(user);
         List<RoleProfileStatusDTO> profileStatus = profileCompletionService.getStatusForUser(user);
 
         SignupResponseDTO userDTO = mapToDTO(user);
@@ -234,8 +234,9 @@ public class UserService {
         user.setIsActive(false);
     }
 
+    /** Ends all logins of the user. The phone that changed the password goes on with the returned one. */
     @Transactional
-    public void changePassword(UUID userId, PasswordChangeDTO dto) {
+    public String changePassword(UUID userId, PasswordChangeDTO dto, UUID loginId) {
         User user = requireUser(userId);
         checkPassword(user, dto.getCurrentPassword());
         if (dto.getNewPassword().equals(dto.getCurrentPassword())) {
@@ -243,6 +244,8 @@ public class UserService {
         }
         loginAttemptService.recordSuccess(user.getPhone());
         user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        user.setPasswordChangedAt(Instant.now());
+        return loginService.renew(userId, loginId);
     }
 
     public List<SignupResponseDTO> getAllUsers() {

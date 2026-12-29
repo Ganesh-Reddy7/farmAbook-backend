@@ -1,5 +1,7 @@
 package com.farmabook.farmAbook.farmer.controller;
 
+import com.farmabook.farmAbook.identity.repository.EndedLoginRepository;
+import com.farmabook.farmAbook.identity.service.LoginService;
 import com.farmabook.farmAbook.catalog.location.entity.District;
 import com.farmabook.farmAbook.catalog.location.entity.State;
 import com.farmabook.farmAbook.catalog.location.entity.SubDistrict;
@@ -60,7 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** A user reads and changes their own account, password and farmer details. */
 @WebMvcTest({UserController.class, FarmerController.class})
 @Import({SecurityConfig.class, SecurityBeans.class, JwtAuthenticationFilter.class, JwtUtil.class,
-        UserService.class, UserPhotoService.class, FarmerService.class, FarmerProfileCalculator.class,
+        UserService.class, LoginService.class, UserPhotoService.class, FarmerService.class, FarmerProfileCalculator.class,
         FarmerAccessService.class})
 class MyProfileApiTest {
 
@@ -72,6 +74,7 @@ class MyProfileApiTest {
     @Autowired private JwtUtil jwtUtil;
     @Autowired private PasswordEncoder passwordEncoder;
     @MockitoBean private UserRepository userRepository;
+    @MockitoBean private EndedLoginRepository endedLoginRepository;
     @MockitoBean private UserPhotoRepository photoRepository;
     @MockitoBean private FarmerRepository farmerRepository;
     @MockitoBean private RoleRepository roleRepository;
@@ -163,8 +166,10 @@ class MyProfileApiTest {
 
     @Test
     void changesThePassword() throws Exception {
-        changePassword(PASSWORD, "new-password").andExpect(status().isOk());
+        changePassword(PASSWORD, "new-password").andExpect(status().isOk())
+                .andExpect(jsonPath("$.response.token").isNotEmpty());
         assertThat(passwordEncoder.matches("new-password", user.getPassword())).isTrue();
+        assertThat(user.getPasswordChangedAt()).isNotNull();
     }
 
     @Test

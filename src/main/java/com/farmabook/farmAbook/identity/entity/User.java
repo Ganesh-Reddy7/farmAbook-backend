@@ -48,7 +48,7 @@ public class User {
     @Column(nullable = false)
     private String password;
 
-    /** Set by a reset. Logins from before it are not accepted any more. */
+    /** Set when the password is reset or changed. Logins from before it are not accepted any more. */
     private Instant passwordChangedAt;
 
     @Column(nullable = false)
