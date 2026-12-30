@@ -26,35 +26,48 @@ public interface MandiPriceRepository extends JpaRepository<MandiPrice, MandiPri
     @Query("select max(p.priceDate) from MandiPrice p")
     Optional<LocalDate> findLastDate();
 
+    @Query("select min(p.priceDate) from MandiPrice p")
+    LocalDate findFirstDate();
+
     interface CommodityFigures {
         UUID getCommodityId();
         long getMarkets();
         BigDecimal getLowest();
         BigDecimal getAverage();
         BigDecimal getHighest();
-        /** Average difference to the report before, in the markets that have one. */
+        /** Average difference to the price before, in the markets that have one. */
         BigDecimal getChange();
+        /** Average price before in the same markets. */
+        BigDecimal getPrevious();
+        long getCompared();
         LocalDate getLastDate();
     }
 
+    /** The price before is the last report of the same market that is at least so many days older. */
     @Query(nativeQuery = true, value = """
-            SELECT commodity_id AS "commodityId", count(DISTINCT market_no) AS "markets",
-                   min(modal_price) AS "lowest", avg(modal_price) AS "average", max(modal_price) AS "highest",
-                   avg(modal_price - previous) AS "change", max(price_date) AS "lastDate"
-            FROM (SELECT p.*, i.commodity_id,
-                         row_number() OVER report AS age, lead(p.modal_price) OVER report AS previous
+            SELECT latest.commodity_id AS "commodityId", count(DISTINCT latest.market_no) AS "markets",
+                   min(latest.modal_price) AS "lowest", avg(latest.modal_price) AS "average",
+                   max(latest.modal_price) AS "highest", avg(latest.modal_price - before.modal_price) AS "change",
+                   avg(before.modal_price) AS "previous",
+                   count(DISTINCT latest.market_no) FILTER (WHERE before.modal_price IS NOT NULL) AS "compared",
+                   max(latest.price_date) AS "lastDate"
+            FROM (SELECT DISTINCT ON (p.item_no, p.market_no) p.*, i.commodity_id
                   FROM mandi_daily_prices p JOIN mandi_items i ON i.item_no = p.item_no
                        JOIN mandi_markets m ON m.market_no = p.market_no
-                  WHERE p.price_date >= :compareSince
+                  WHERE p.price_date >= :since
                     AND (CAST(:commodityId AS uuid) IS NULL OR i.commodity_id = CAST(:commodityId AS uuid))
                     AND (CAST(:stateId AS uuid) IS NULL OR m.state_id = CAST(:stateId AS uuid))
                     AND (CAST(:districtId AS uuid) IS NULL OR m.district_id = CAST(:districtId AS uuid))
-                  WINDOW report AS (PARTITION BY p.item_no, p.market_no ORDER BY p.price_date DESC)) latest
-            WHERE age = 1 AND price_date >= :since
-            GROUP BY commodity_id""")
+                  ORDER BY p.item_no, p.market_no, p.price_date DESC) latest
+                 LEFT JOIN LATERAL (
+                  SELECT o.modal_price FROM mandi_daily_prices o
+                  WHERE o.item_no = latest.item_no AND o.market_no = latest.market_no
+                    AND o.price_date <= latest.price_date - CAST(:days AS integer) AND o.price_date >= :compareSince
+                  ORDER BY o.price_date DESC LIMIT 1) before ON true
+            GROUP BY latest.commodity_id""")
     List<CommodityFigures> findFigures(@Param("commodityId") UUID commodityId, @Param("stateId") UUID stateId,
                                        @Param("districtId") UUID districtId, @Param("since") LocalDate since,
-                                       @Param("compareSince") LocalDate compareSince);
+                                       @Param("compareSince") LocalDate compareSince, @Param("days") int days);
 
     interface MarketPrice {
         UUID getMarketId();

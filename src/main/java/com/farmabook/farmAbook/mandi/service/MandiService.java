@@ -9,8 +9,10 @@ import com.farmabook.farmAbook.mandi.dto.CommodityPriceDTO;
 import com.farmabook.farmAbook.mandi.dto.DayPriceDTO;
 import com.farmabook.farmAbook.mandi.dto.MandiOverviewDTO;
 import com.farmabook.farmAbook.mandi.dto.MarketPriceDTO;
+import com.farmabook.farmAbook.mandi.dto.PriceChangesDTO;
 import com.farmabook.farmAbook.mandi.entity.MandiCommodity;
 import com.farmabook.farmAbook.mandi.entity.MandiFollow;
+import com.farmabook.farmAbook.mandi.enums.PricePeriod;
 import com.farmabook.farmAbook.mandi.repository.MandiCommodityRepository;
 import com.farmabook.farmAbook.mandi.repository.MandiFollowRepository;
 import com.farmabook.farmAbook.mandi.repository.MandiPriceRepository;
@@ -32,6 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @Transactional(readOnly = true)
@@ -39,8 +42,8 @@ public class MandiService {
 
     /** Not every market reports every day. */
     private static final int LATEST_DAYS = 7;
-    /** How far back to look for a price to compare with. */
-    private static final int COMPARE_DAYS = 21;
+    /** A single market says little about a state, but there are seldom more in a district. */
+    private static final int COMPARED_MARKETS = 3;
 
     private final MandiPriceRepository priceRepository;
     private final MandiCommodityRepository commodityRepository;
@@ -65,20 +68,52 @@ public class MandiService {
         if (last == null) {
             return new MandiOverviewDTO(null, List.of(), List.of());
         }
-        Map<UUID, CommodityFigures> figures = priceRepository
-                .findFigures(null, stateId, districtId, last.minusDays(LATEST_DAYS - 1), last.minusDays(COMPARE_DAYS))
-                .stream().collect(Collectors.toMap(CommodityFigures::getCommodityId, Function.identity()));
+        Map<UUID, CommodityFigures> figures = figures(null, stateId, districtId, last, PricePeriod.DAY);
         Set<UUID> followed = followRepository.findCommodityIds(userId);
         Set<UUID> shown = new HashSet<>(figures.keySet());
         shown.addAll(followed);
-        Map<UUID, List<UUID>> farmCrops = farmCropIds(shown);
-        Map<Boolean, List<CommodityPriceDTO>> byPrice = commodityRepository.findWithCropByIdIn(shown).stream()
-                .map(c -> toDTO(c, farmCrops.get(c.getId()), figures.get(c.getId()), followed.contains(c.getId())))
+        Map<Boolean, List<CommodityPriceDTO>> byPrice = toDTOs(shown, figures, followed)
                 .sorted(Comparator.comparing(CommodityPriceDTO::followed).reversed()
                         .thenComparing(Comparator.comparingLong(CommodityPriceDTO::markets).reversed())
                         .thenComparing(CommodityPriceDTO::name))
                 .collect(Collectors.partitioningBy(c -> c.average() != null));
         return new MandiOverviewDTO(last, byPrice.get(true), byPrice.get(false));
+    }
+
+    /** Commodities whose price rose or fell in the region, the largest change first. */
+    public PriceChangesDTO getChanges(UUID userId, UUID stateId, UUID districtId, PricePeriod period) {
+        priceRepository.planEachQuery();
+        LocalDate last = priceRepository.findLastDate().orElse(null);
+        if (last == null) {
+            return new PriceChangesDTO(null, null, List.of());
+        }
+        LocalDate comparable = priceRepository.findFirstDate().plusDays(period.days());
+        if (comparable.isAfter(last)) {
+            return new PriceChangesDTO(last, comparable, List.of());
+        }
+        int enough = districtId == null ? COMPARED_MARKETS : 1;
+        Map<UUID, CommodityFigures> figures = figures(null, stateId, districtId, last, period);
+        figures.values().removeIf(f -> f.getCompared() < enough);
+        List<CommodityPriceDTO> changes = toDTOs(figures.keySet(), figures, followRepository.findCommodityIds(userId))
+                .filter(c -> c.changePercent() != null && c.changePercent().signum() != 0)
+                .sorted(Comparator.comparing((CommodityPriceDTO c) -> c.changePercent().abs()).reversed()
+                        .thenComparing(CommodityPriceDTO::name))
+                .toList();
+        return new PriceChangesDTO(last, null, changes);
+    }
+
+    private Map<UUID, CommodityFigures> figures(UUID commodityId, UUID stateId, UUID districtId, LocalDate last,
+                                                PricePeriod period) {
+        return priceRepository.findFigures(commodityId, stateId, districtId, last.minusDays(LATEST_DAYS - 1),
+                        last.minusDays(period.oldestDays()), period.days()).stream()
+                .collect(Collectors.toMap(CommodityFigures::getCommodityId, Function.identity()));
+    }
+
+    private Stream<CommodityPriceDTO> toDTOs(Set<UUID> commodityIds, Map<UUID, CommodityFigures> figures,
+                                             Set<UUID> followed) {
+        Map<UUID, List<UUID>> farmCrops = farmCropIds(commodityIds);
+        return commodityRepository.findWithCropByIdIn(commodityIds).stream()
+                .map(c -> toDTO(c, farmCrops.get(c.getId()), figures.get(c.getId()), followed.contains(c.getId())));
     }
 
     private Map<UUID, List<UUID>> farmCropIds(Set<UUID> commodityIds) {
@@ -93,9 +128,8 @@ public class MandiService {
         MandiCommodity commodity = find(commodityId);
         LocalDate last = priceRepository.findLastDate().orElseGet(LocalDate::now);
         LocalDate since = last.minusDays(LATEST_DAYS - 1);
-        LocalDate compareSince = last.minusDays(COMPARE_DAYS);
-        CommodityFigures figures = priceRepository.findFigures(commodityId, stateId, districtId, since, compareSince)
-                .stream().findFirst().orElse(null);
+        LocalDate compareSince = last.minusDays(PricePeriod.DAY.oldestDays());
+        CommodityFigures figures = figures(commodityId, stateId, districtId, last, PricePeriod.DAY).get(commodityId);
         Optional<CropMsp> msp = Optional.ofNullable(commodity.getCrop()).flatMap(crop -> mspRepository
                 .findFirstByCrop_IdAndEffectiveFromLessThanEqualOrderByEffectiveFromDesc(crop.getId(), LocalDate.now()));
         List<MarketPriceDTO> markets = priceRepository
@@ -143,10 +177,17 @@ public class MandiService {
         UUID cropId = commodity.getCrop() == null ? null : commodity.getCrop().getId();
         return figures == null
                 ? new CommodityPriceDTO(commodity.getId(), commodity.getName(), displayName(commodity), cropId,
-                        crops, 0, null, null, null, null, null, followed)
+                        crops, 0, null, null, null, null, null, 0, null, followed)
                 : new CommodityPriceDTO(commodity.getId(), commodity.getName(), displayName(commodity), cropId,
                         crops, figures.getMarkets(), figures.getLowest(), rupees(figures.getAverage()), figures.getHighest(),
-                        rupees(figures.getChange()), figures.getLastDate(), followed);
+                        rupees(figures.getChange()), percent(figures), figures.getCompared(),
+                        figures.getLastDate(), followed);
+    }
+
+    private BigDecimal percent(CommodityFigures figures) {
+        BigDecimal before = figures.getPrevious();
+        return before == null || before.signum() == 0 ? null : figures.getChange().multiply(BigDecimal.valueOf(100))
+                .divide(before, 1, RoundingMode.HALF_UP);
     }
 
     private String displayName(MandiCommodity commodity) {

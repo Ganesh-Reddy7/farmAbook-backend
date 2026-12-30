@@ -386,7 +386,8 @@ class AiChatApiTest {
 
     private CommodityPriceDTO price(String name, UUID crop, boolean followed) {
         return new CommodityPriceDTO(UUID.randomUUID(), name, null, crop, List.of(), 4, new BigDecimal("2000"),
-                new BigDecimal("2300"), new BigDecimal("2500"), BigDecimal.TEN, LocalDate.now(), followed);
+                new BigDecimal("2300"), new BigDecimal("2500"), BigDecimal.TEN,
+                new BigDecimal("0.4"), 4, LocalDate.now(), followed);
     }
 
     private InvestmentDTO expense(UUID id, double remaining) {

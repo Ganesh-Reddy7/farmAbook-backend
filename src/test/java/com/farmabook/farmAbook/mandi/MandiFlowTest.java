@@ -168,6 +168,75 @@ class MandiFlowTest {
         assertThat(grain(ok("GET", "/overview")).path("followed").asBoolean()).isFalse();
     }
 
+    /** The changes of Test Grain(Whole) in Telangana. */
+    private JsonNode changes(String period) throws Exception {
+        return ok("GET", "/changes?period=" + period + "&stateId=" + id("states", "Telangana"));
+    }
+
+    private JsonNode grainChange(String period) throws Exception {
+        for (JsonNode commodity : changes(period).path("changes")) {
+            if (commodity.path("name").asText().equals("Test Grain(Whole)")) return commodity;
+        }
+        return null;
+    }
+
+    @Test
+    void theBiggestChangesAreOfADayAWeekAndAMonth() throws Exception {
+        int[] before = {1000, 2000, 3000};
+        for (int i = 0; i < 3; i++) {
+            row("Telangana", "Warangal", "M" + i, TODAY.minusDays(33), before[i] / 2);
+            row("Telangana", "Warangal", "M" + i, TODAY.minusDays(9), before[i]);
+            row("Telangana", "Warangal", "M" + i, TODAY.minusDays(2), before[i] + 300);
+            row("Telangana", "Warangal", "M" + i, TODAY, before[i] + 200);
+        }
+        row("Telangana", "Warangal", "New", TODAY, 9000);
+        importJob.run();
+
+        JsonNode day = grainChange("DAY");
+        assertThat(day.path("change").asInt()).isEqualTo(-100);
+        assertThat(day.path("changePercent").decimalValue()).as("without the new market").isEqualByComparingTo("-4.3");
+        assertThat(day.path("comparedMarkets").asInt()).isEqualTo(3);
+        assertThat(day.path("markets").asInt()).isEqualTo(4);
+        JsonNode overview = grain(ok("GET", "/overview?stateId=" + id("states", "Telangana")));
+        assertThat(overview.path("changePercent")).isEqualTo(day.path("changePercent"));
+
+        assertThat(grainChange("WEEK").path("changePercent").decimalValue()).isEqualByComparingTo("10.0");
+        assertThat(grainChange("MONTH").path("changePercent").decimalValue()).isEqualByComparingTo("120.0");
+        assertThat(changes("DAY").path("availableOn").isNull()).isTrue();
+
+        double largest = Double.MAX_VALUE;
+        for (JsonNode commodity : ok("GET", "/changes").path("changes")) {
+            double size = Math.abs(commodity.path("changePercent").asDouble());
+            assertThat(size).isPositive().isLessThanOrEqualTo(largest);
+            largest = size;
+        }
+    }
+
+    @Test
+    void fewMarketsCountOnlyInADistrict() throws Exception {
+        row("Telangana", "Warangal", "Warangal", TODAY.minusDays(1), 2000);
+        row("Telangana", "Warangal", "Warangal", TODAY, 2200);
+        importJob.run();
+        assertThat(grainChange("DAY")).isNull();
+        UUID district = db.createNativeQuery("select district_id from mandi_markets where name = 'Warangal' and district_name = 'Warangal'", UUID.class)
+                .setMaxResults(1).getSingleResult() instanceof UUID found ? found : null;
+        JsonNode own = ok("GET", "/changes?districtId=" + district).path("changes");
+        assertThat(own.toString()).contains("Test Grain(Whole)");
+    }
+
+    @Test
+    void thePeriodStartsWhenThereAreOldEnoughPrices() throws Exception {
+        db.createNativeQuery("delete from mandi_daily_prices").executeUpdate();
+        assertThat(changes("DAY").path("updatedOn").isNull()).isTrue();
+        row("Telangana", "Warangal", "Warangal", TODAY.minusDays(3), 2000);
+        row("Telangana", "Warangal", "Warangal", TODAY, 2200);
+        importJob.run();
+        assertThat(changes("WEEK").path("availableOn").asText()).isEqualTo(TODAY.plusDays(4).toString());
+        assertThat(changes("WEEK").path("changes")).isEmpty();
+        assertThat(changes("MONTH").path("availableOn").asText()).isEqualTo(TODAY.plusDays(27).toString());
+        assertThat(changes("DAY").path("availableOn").isNull()).isTrue();
+    }
+
     @Test
     void theTrendCanBeForOneVariety() throws Exception {
         row("Telangana", "Warangal", "Warangal", TODAY.minusDays(1), 2000);

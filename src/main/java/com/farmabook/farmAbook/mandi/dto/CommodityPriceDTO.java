@@ -20,6 +20,10 @@ public record CommodityPriceDTO(
         BigDecimal highest,
         /** Difference to the market day before, or null when there is none to compare with. */
         BigDecimal change,
+        /** The change in percent of the price before in the same markets, with one decimal. */
+        BigDecimal changePercent,
+        /** Markets with a price before; only they count for the change. */
+        long comparedMarkets,
         LocalDate lastDate,
         boolean followed) {
 }

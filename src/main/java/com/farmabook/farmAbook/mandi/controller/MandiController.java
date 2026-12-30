@@ -5,6 +5,8 @@ import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.mandi.dto.CommodityDetailDTO;
 import com.farmabook.farmAbook.mandi.dto.DayPriceDTO;
 import com.farmabook.farmAbook.mandi.dto.MandiOverviewDTO;
+import com.farmabook.farmAbook.mandi.dto.PriceChangesDTO;
+import com.farmabook.farmAbook.mandi.enums.PricePeriod;
 import com.farmabook.farmAbook.mandi.service.MandiService;
 
 import org.springframework.http.ResponseEntity;
@@ -39,6 +41,16 @@ public class MandiController {
             @RequestParam(required = false) UUID stateId, @RequestParam(required = false) UUID districtId) {
         return ApiResponseUtil.success("Mandi prices fetched successfully",
                 mandiService.getOverview(userId, stateId, districtId));
+    }
+
+    /** What rose and fell the most since a day, a week or a month ago. */
+    @GetMapping("/changes")
+    public ResponseEntity<ApiResponse<PriceChangesDTO>> getChanges(
+            @AuthenticationPrincipal UUID userId,
+            @RequestParam(required = false) UUID stateId, @RequestParam(required = false) UUID districtId,
+            @RequestParam(defaultValue = "DAY") PricePeriod period) {
+        return ApiResponseUtil.success("Price changes fetched successfully",
+                mandiService.getChanges(userId, stateId, districtId, period));
     }
 
     @GetMapping("/commodities/{id}")
