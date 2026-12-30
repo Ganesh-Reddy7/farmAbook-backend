@@ -1,0 +1,84 @@
+package com.farmabook.farmAbook.booking.repository;
+
+import com.farmabook.farmAbook.booking.entity.ServiceBooking;
+import com.farmabook.farmAbook.booking.enums.BookingStatus;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ServiceBookingRepository extends JpaRepository<ServiceBooking, UUID> {
+
+    @Query(nativeQuery = true, value = "SELECT nextval('service_booking_number_seq')")
+    long nextNumber();
+
+    /** Every change of a booking starts here, so two people cannot change it at the same moment. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from ServiceBooking b where b.id = :id")
+    Optional<ServiceBooking> lock(UUID id);
+
+    @EntityGraph(attributePaths = {"offering.provider.base", "offering.type", "work", "pincode"})
+    Page<ServiceBooking> findByFarmerIdAndStatusIn(UUID farmerId, Collection<BookingStatus> statuses, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"offering.provider.base", "offering.type", "work", "pincode"})
+    Page<ServiceBooking> findByOffering_Provider_UserIdAndStatusIn(
+            UUID providerId, Collection<BookingStatus> statuses, Pageable pageable);
+
+    /** What takes the times of these offerings. */
+    List<ServiceBooking> findByOffering_IdInAndStatusInAndDayBetween(
+            Collection<UUID> offeringIds, Collection<BookingStatus> statuses, LocalDate from, LocalDate to);
+
+    long countByFarmerIdAndStatus(UUID farmerId, BookingStatus status);
+
+    long countByFarmerIdAndStatusIn(UUID farmerId, Collection<BookingStatus> statuses);
+
+    boolean existsByOffering_Provider_UserIdAndDayAndStatusIn(
+            UUID providerId, LocalDate day, Collection<BookingStatus> statuses);
+
+    long countByOffering_Provider_UserIdAndStatusIn(UUID providerId, Collection<BookingStatus> statuses);
+
+    long countByOffering_Provider_UserIdAndDayAndStatusIn(
+            UUID providerId, LocalDate day, Collection<BookingStatus> statuses);
+
+    interface Earned {
+        long getJobs();
+        BigDecimal getAmount();
+        BigDecimal getUnpaid();
+    }
+
+    @Query("""
+            select count(b) as jobs, coalesce(sum(b.finalAmount), 0) as amount,
+                   coalesce(sum(case when b.paidAt is null then b.finalAmount else 0 end), 0) as unpaid
+            from ServiceBooking b
+            where b.offering.provider.userId = :providerId and b.status = 'COMPLETED' and b.day >= :from""")
+    Earned sumEarned(UUID providerId, LocalDate from);
+
+    @Query("select b.id from ServiceBooking b where b.status = 'REQUESTED' and b.answerBy < :now")
+    List<UUID> findUnanswered(LocalDateTime now);
+
+    @Query("select b.id from ServiceBooking b where b.status in ('ACCEPTED', 'STARTED') and b.day < :before")
+    List<UUID> findForgotten(LocalDate before);
+
+    interface OfClosedAccount {
+        UUID getId();
+        boolean getOfFarmer();
+    }
+
+    @Query("""
+            select b.id as id, (u.userId = b.farmerId) as ofFarmer
+            from ServiceBooking b join User u on u.userId = b.farmerId or u.userId = b.offering.provider.userId
+            where b.status in ('REQUESTED', 'ACCEPTED', 'STARTED') and u.isActive = false""")
+    List<OfClosedAccount> findOfClosedAccounts();
+}

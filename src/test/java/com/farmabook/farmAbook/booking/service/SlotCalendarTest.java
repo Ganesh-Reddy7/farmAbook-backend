@@ -1,0 +1,98 @@
+package com.farmabook.farmAbook.booking.service;
+
+import com.farmabook.farmAbook.booking.dto.DaySlotsDTO;
+import com.farmabook.farmAbook.booking.entity.ServiceBooking;
+import com.farmabook.farmAbook.booking.entity.ServiceOffering;
+import com.farmabook.farmAbook.booking.entity.ServiceProvider;
+import com.farmabook.farmAbook.booking.entity.WeeklySlot;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SlotCalendarTest {
+
+    private static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
+    private static final LocalTime SIX = LocalTime.of(6, 0);
+    private static final LocalTime EIGHT = LocalTime.of(8, 0);
+    private static final LocalTime TEN = LocalTime.of(10, 0);
+
+    private final ServiceOffering offering = new ServiceOffering();
+    private final List<ServiceBooking> bookings = new ArrayList<>();
+    private LocalDateTime now = MONDAY.minusDays(1).atTime(12, 0);
+
+    @BeforeEach
+    void setUp() {
+        offering.setProvider(new ServiceProvider());
+        offering.setMachines((short) 2);
+        // Mondays twice, Wednesdays once
+        offering.setSlots(Set.of(slot(1, EIGHT, TEN), slot(1, SIX, EIGHT), slot(3, SIX, EIGHT)));
+    }
+
+    @Test
+    void hasOnlyTheDaysOnWhichTheProviderWorks() {
+        List<DaySlotsDTO> days = calendar().days(MONDAY, 7);
+        assertThat(days).extracting(DaySlotsDTO::day).containsExactly(MONDAY, MONDAY.plusDays(2));
+        assertThat(days.get(0).slots()).containsExactly(new DaySlotsDTO.Slot(SIX, EIGHT, 2), new DaySlotsDTO.Slot(EIGHT, TEN, 2));
+        offering.getProvider().setDaysOff(Set.of(MONDAY));
+        assertThat(calendar().nextFree(MONDAY, 7)).contains(MONDAY.plusDays(2));
+        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
+    }
+
+    @Test
+    void everyBookingTakesOneMachine() {
+        book(SIX, EIGHT);
+        assertThat(calendar().findFree(MONDAY, SIX)).get().extracting(DaySlotsDTO.Slot::free).isEqualTo(1);
+        book(SIX, EIGHT);
+        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
+        assertThat(calendar().findFree(MONDAY, EIGHT)).get().extracting(DaySlotsDTO.Slot::free).isEqualTo(2);
+        assertThat(calendar().findFree(MONDAY.plusDays(7), SIX)).isPresent();
+    }
+
+    @Test
+    void aBookingOfOldTimesTakesAllTimesItTouches() {
+        offering.setMachines((short) 1);
+        book(LocalTime.of(7, 0), LocalTime.of(9, 0));
+        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
+        assertThat(calendar().findFree(MONDAY, EIGHT)).isEmpty();
+    }
+
+    @Test
+    void theProviderNeedsTimeToGetThere() {
+        now = MONDAY.atTime(5, 0);
+        assertThat(calendar().days(MONDAY, 1).get(0).slots()).extracting(DaySlotsDTO.Slot::start).containsExactly(EIGHT);
+        now = MONDAY.atTime(6, 0);
+        assertThat(calendar().days(MONDAY, 1)).isEmpty();
+    }
+
+    @Test
+    void cannotBeBookedTooFarAhead() {
+        LocalDate last = now.toLocalDate().plusDays(SlotCalendar.DAYS_AHEAD);
+        assertThat(calendar().days(last.minusDays(6), 30)).extracting(DaySlotsDTO::day)
+                .isNotEmpty().allMatch(day -> !day.isAfter(last));
+    }
+
+    private SlotCalendar calendar() {
+        return new SlotCalendar(offering, bookings, now);
+    }
+
+    private void book(LocalTime start, LocalTime end) {
+        ServiceBooking b = new ServiceBooking();
+        b.setDay(MONDAY);
+        b.setStartTime(start);
+        b.setEndTime(end);
+        bookings.add(b);
+    }
+
+    private static WeeklySlot slot(int weekday, LocalTime start, LocalTime end) {
+        return new WeeklySlot((short) weekday, start, end);
+    }
+}

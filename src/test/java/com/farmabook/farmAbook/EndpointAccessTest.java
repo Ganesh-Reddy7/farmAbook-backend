@@ -35,7 +35,10 @@ class EndpointAccessTest {
             "ParcelController.getAreaUnits",
             "PasswordResetController.requestCode",
             "PasswordResetController.resetPassword", // needs the code of the user
+            "PincodeController.find",
             "RoleController.getSignupRoles",
+            "ServiceController.findProviders",
+            "ServiceController.getTypes",
             "UserController.login",
             "UserController.registerUser",
             "WeatherController.getHeavyRain");

@@ -80,6 +80,11 @@ news:
     enabled: ${NEWS_ENABLED:true}
     every: PT1H
 
+pincode:
+  api:
+    # PIN codes that are not in the table pincodes are asked here, once. Free and without a key. Empty to work without.
+    url: ${PINCODE_API_URL:https://api.postalpincode.in/pincode}
+
 ai:
   # Finds the topic of a farmer's question. Runs on our own computer: https://ollama.com
   ollama:

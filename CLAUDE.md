@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `ServiceBookingFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -29,6 +29,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `catalog` | Reference data: `location`, `crop` |
 | `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
+| `booking` | Services: farmers book drones, borewell rigs and more at providers nearby |
 | `loan`, `tractor` | One feature each |
 | `weather` | Forecast of a place and what it means for farm work |
 | `news` | Farming news of publishers' feeds, sorted by topic and crop |
@@ -84,6 +85,19 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `NewsSorter` sorts with the word lists in `resources/news/words.txt`, no AI. General feeds (`farming_only = false`) keep only farming news. Change the words together with `NewsSorterTest`.
 - News is deleted after 30 days, unless somebody saved it.
 - `GET /api/news/alert` answers the daily check of the phones: news since the last one about the farmer's crops and schemes. It leaves out the last 90 minutes, as feeds come in hourly; the phone sends `until` back as the next `since`, so nothing is missed or told twice.
+
+## Services (`booking`)
+
+- A new service is only rows in `service_types` and `service_works` (names in en, te, hi; unit `ACRE`, `FOOT`, `HOUR` or `JOB`), no code. The app needs only a picture for it.
+- One role for all providers, `SERVICE_PROVIDER`. It can be chosen at the registration, and `PUT /api/services/mine` gives it to any user. Do not add a `ProfileCompletionChecker` for it: the app opens the form of farmers for an incomplete profile.
+- Farmers see a `ServiceOffering` only when an admin approved it. Another licence number needs a new approval, prices and times do not. The photo of the licence is deleted with the decision.
+- A provider is found when the PIN code of the work is within `radius_km` of the base PIN code, in a straight line. Positions are in `pincodes` (GeoNames, CC BY 4.0, the app must name it) and are right within some kilometres. `PincodeService` asks api.postalpincode.in once for a missing one; it has no position, so the one of similar PIN codes is taken.
+- `SlotCalendar` works out the free times: weekly times without days off, `machines` bookings at the same time, 2 hours to 60 days ahead. Bookings take their time from the request on.
+- Take a time or change an offering only after `OfferingLock.lock`, which reads it again; steps of a booking lock the booking first, then the offering.
+- Bookings keep name, phone, price and time from when they were made. The other side's phone is only sent while a booking is open or completed.
+- `BookingExpiryJob` closes requests without an answer (24 hours, at the latest when the time begins), accepted work not finished after 7 days, and bookings of closed accounts.
+- Farmers pay the provider directly. Agrivo keeps only the amount and whether it was paid.
+- `service_events` is the history of a booking and the notices in one.
 
 ## Tractor equipment
 
