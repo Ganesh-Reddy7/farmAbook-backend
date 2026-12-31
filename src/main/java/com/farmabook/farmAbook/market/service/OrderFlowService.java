@@ -234,9 +234,13 @@ public class OrderFlowService {
     public void schedulePickup(UUID buyerId, UUID orderId, ShipmentRequestDTO dto) {
         MarketOrder order = lock(orderId);
         requireBuyer(order, buyerId);
-        boolean started = order.getItems().stream().anyMatch(i -> i.getStatus() == OrderItemStatus.HANDED_OVER);
+        List<MarketOrderItem> toCollect = order.liveItems().stream().filter(i -> !i.hasTransport()).toList();
+        boolean started = toCollect.stream().anyMatch(i -> i.getStatus() == OrderItemStatus.HANDED_OVER);
         if (started || (order.getStatus() != OrderStatus.PAID && order.getStatus() != OrderStatus.PICKUP_SCHEDULED)) {
             throw new BusinessRuleException("The pickup can no longer be changed");
+        }
+        if (toCollect.isEmpty()) {
+            throw new BusinessRuleException("The farmers already booked the transport");
         }
         MarketShipment shipment = shipmentRepository.findById(orderId).orElseGet(MarketShipment::new);
         shipment.setOrderId(orderId);
@@ -246,7 +250,7 @@ public class OrderFlowService {
         shipment.setDriverPhone(dto.driverPhone());
         shipmentRepository.save(shipment);
         order.moveTo(OrderStatus.PICKUP_SCHEDULED, null);
-        amountsBySeller(order.liveItems()).forEach((seller, amount) ->
+        amountsBySeller(toCollect).forEach((seller, amount) ->
                 notifications.aboutOrder(seller.getUserId(), NotificationType.PICKUP_SCHEDULED, order,
                         order.getBuyer().getDisplayName(), null));
     }
@@ -255,7 +259,10 @@ public class OrderFlowService {
     public void handOver(UUID sellerId, UUID orderId, UUID itemId) {
         MarketOrder order = lock(orderId);
         MarketOrderItem item = requireOwnItem(order, itemId, sellerId);
-        requireStatus(order, OrderStatus.PICKUP_SCHEDULED);
+        // With an own vehicle the farmer does not wait for the buyer to plan the pickup
+        if (!(item.hasTransport() && order.getStatus() == OrderStatus.PAID)) {
+            requireStatus(order, OrderStatus.PICKUP_SCHEDULED);
+        }
         if (item.getStatus() != OrderItemStatus.ACCEPTED) {
             throw new BusinessRuleException("You already answered this order");
         }

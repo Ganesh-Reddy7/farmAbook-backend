@@ -12,6 +12,8 @@ import com.farmabook.farmAbook.booking.entity.ServiceRating;
 import com.farmabook.farmAbook.booking.enums.BookingSide;
 import com.farmabook.farmAbook.booking.enums.BookingStatus;
 import com.farmabook.farmAbook.booking.enums.OfferingStatus;
+import com.farmabook.farmAbook.booking.entity.ServiceEvent;
+import com.farmabook.farmAbook.booking.enums.ServiceEventType;
 import com.farmabook.farmAbook.booking.repository.ServiceBookingRepository;
 import com.farmabook.farmAbook.booking.repository.ServiceEventRepository;
 import com.farmabook.farmAbook.booking.repository.ServiceOfferingRepository;
@@ -105,6 +107,15 @@ public class BookingQueryService {
     @Transactional(readOnly = true)
     public boolean isPaid(UUID bookingId) {
         return bookingRepository.findById(bookingId).filter(b -> b.getPaidAt() != null).isPresent();
+    }
+
+    /** Whether the provider had agreed before the latest step. For modules that keep the same work. */
+    @Transactional(readOnly = true)
+    public boolean wasAgreed(UUID bookingId) {
+        List<ServiceEvent> steps = eventRepository.findByBooking_IdOrderByCreatedAtAsc(bookingId);
+        if (steps.size() < 2) return false;
+        ServiceEventType before = steps.get(steps.size() - 2).getType();
+        return before == ServiceEventType.ACCEPTED || before == ServiceEventType.STARTED;
     }
 
     private static BookingDTO toDTO(ServiceBooking b, BookingSide side, boolean rated) {

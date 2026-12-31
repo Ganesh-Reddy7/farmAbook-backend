@@ -19,5 +19,6 @@ public record OrderItemDTO(
         BigDecimal price,
         BigDecimal amount,
         OrderItemStatus status,
-        RatingDTO rating) {
+        RatingDTO rating,
+        TransportDTO transport) {
 }

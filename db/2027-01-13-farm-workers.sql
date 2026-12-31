@@ -1,7 +1,7 @@
 -- Farm workers in groups: a group leader offers workers, and farmers book some of them for one to seven days in a row.
 --
 -- Adds one service with its works, a new unit for prices (per worker and day), and three columns to service_bookings.
--- Existing bookings get days = 1 and no workers, which is what they are. Can be run again. Needs 2027-01-10-services.sql.
+-- Existing bookings get days = 1 and no workers, which is what they are. Can be run again until 2027-01-14-goods-transport.sql is applied. Needs 2027-01-10-services.sql.
 -- Run before starting a backend whose ServiceBooking has workers (ddl-auto is "validate"); an older backend goes on
 -- working with it.
 --

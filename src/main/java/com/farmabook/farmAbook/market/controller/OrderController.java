@@ -1,9 +1,11 @@
 package com.farmabook.farmAbook.market.controller;
 
+import com.farmabook.farmAbook.booking.dto.BookingRequestDTO;
 import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.market.dto.DisputeRequestDTO;
 import com.farmabook.farmAbook.market.dto.OrderDetailDTO;
+import com.farmabook.farmAbook.market.dto.OrderOfBookingDTO;
 import com.farmabook.farmAbook.market.dto.OrderRequestDTO;
 import com.farmabook.farmAbook.market.dto.OrderSummaryDTO;
 import com.farmabook.farmAbook.market.dto.PageDTO;
@@ -17,6 +19,7 @@ import com.farmabook.farmAbook.market.enums.TradeSide;
 import com.farmabook.farmAbook.market.service.OrderFlowService;
 import com.farmabook.farmAbook.market.service.OrderPlacementService;
 import com.farmabook.farmAbook.market.service.OrderQueryService;
+import com.farmabook.farmAbook.market.service.OrderTransportService;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -40,12 +43,15 @@ public class OrderController {
     private final OrderPlacementService placementService;
     private final OrderFlowService flowService;
     private final OrderQueryService queryService;
+    private final OrderTransportService transportService;
 
     public OrderController(OrderPlacementService placementService, OrderFlowService flowService,
-                           OrderQueryService queryService) {
+                           OrderQueryService queryService,
+                           OrderTransportService transportService) {
         this.placementService = placementService;
         this.flowService = flowService;
         this.queryService = queryService;
+        this.transportService = transportService;
     }
 
     /** Who could deliver this quantity, and for how much. */
@@ -107,6 +113,20 @@ public class OrderController {
             @AuthenticationPrincipal UUID userId, @PathVariable UUID orderId, @RequestBody @Valid ShipmentRequestDTO dto) {
         flowService.schedulePickup(userId, orderId, dto);
         return ApiResponseUtil.success("Pickup scheduled", null);
+    }
+
+    /** The farmer books a vehicle that takes the own part of the order to the buyer. */
+    @PostMapping("/{orderId}/transport")
+    public ResponseEntity<ApiResponse<UUID>> bookTransport(
+            @AuthenticationPrincipal UUID userId, @PathVariable UUID orderId, @RequestBody @Valid BookingRequestDTO dto) {
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Request sent", transportService.book(userId, orderId, dto));
+    }
+
+    /** The order a booking of the user belongs to, or nothing. */
+    @GetMapping("/of-booking/{bookingId}")
+    public ResponseEntity<ApiResponse<OrderOfBookingDTO>> getOfBooking(
+            @AuthenticationPrincipal UUID userId, @PathVariable UUID bookingId) {
+        return ApiResponseUtil.success("Order fetched successfully", queryService.getOfBooking(userId, bookingId));
     }
 
     @PostMapping("/{orderId}/items/{itemId}/hand-over")

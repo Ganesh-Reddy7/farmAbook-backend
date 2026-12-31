@@ -24,12 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -235,6 +237,72 @@ class MarketFlowTest {
     }
 
     @Test
+    void aFarmerBringsTheCropWithABookedVehicle() throws Exception {
+        String order = place(line(addListing(anil, 30, 2000), 10, 2000), line(addListing(bala, 30, 2100), 10, 2100));
+        UUID driver = addUser("Driver", 6, false);
+        String offering = addVehicle(driver);
+        Map<String, Object> booking = transport(offering, 1);
+        answer(anil, order, "accept");
+        answer(bala, order, "accept");
+        assertThat(call(anil, "POST", "/orders/" + order + "/transport", booking)).as("not paid yet").isEqualTo(409);
+        pay(order, "TXN888888");
+        assertThat(call(buyer, "POST", "/orders/" + order + "/transport", booking)).isEqualTo(403);
+        assertThat(ok(buyer, "GET", "/summary", null).at("/ordersToDo").asInt()).isEqualTo(1);
+
+        // A request does not count yet, and the buyer hears nothing of it
+        String first = ok(anil, "POST", "/orders/" + order + "/transport", booking).asText();
+        assertThat(call(anil, "POST", "/orders/" + order + "/transport", transport(offering, 2))).as("twice").isEqualTo(409);
+        assertThat(ok(anil, "GET", "/orders/" + order, null).at("/items/0/transport/bookingId").asText()).isEqualTo(first);
+        assertThat(ofAnil(order).at("/transport").isNull()).isTrue();
+        assertThat(call(anil, "POST", "/orders/" + order + "/items/" + itemOf(anil, order) + "/hand-over", null)).isEqualTo(409);
+        ok(anil, "POST", "/services/bookings/" + first + "/cancel", Map.of("reason", "OTHER"));
+        assertThat(notices(buyer)).doesNotContain("TRANSPORT_CANCELLED", "TRANSPORT_BOOKED");
+
+        String second = ok(anil, "POST", "/orders/" + order + "/transport", transport(offering, 2)).asText();
+        ok(driver, "POST", "/services/bookings/" + second + "/accept", null);
+        assertThat(notices(buyer)).containsOnlyOnce("TRANSPORT_BOOKED");
+        assertThat(ofAnil(order).at("/transport/day").asText()).isEqualTo(LocalDate.now().plusDays(2).toString());
+        assertThat(ofAnil(order).at("/transport/bookingId").isNull()).as("only for the farmer").isTrue();
+        ok(driver, "POST", "/services/bookings/" + second + "/cancel", Map.of("reason", "OTHER"));
+        assertThat(notices(buyer)).containsOnlyOnce("TRANSPORT_CANCELLED");
+
+        String third = ok(anil, "POST", "/orders/" + order + "/transport", transport(offering, 3)).asText();
+        ok(driver, "POST", "/services/bookings/" + third + "/accept", null);
+        assertThat(ok(anil, "GET", "/orders/of-booking/" + third, null).at("/id").asText()).isEqualTo(order);
+        assertThat(ok(driver, "GET", "/orders/of-booking/" + third, null).isNull()).isTrue();
+        assertThat(ok(anil, "GET", "/summary", null).at("/ordersToDo").asInt()).isEqualTo(1);
+
+        // Anil does not wait for the pickup of the other farmer's part, which can still be planned
+        answer(anil, order, "hand-over");
+        assertThat(statusOf(order)).isEqualTo("PAID");
+        assertThat(call(bala, "POST", "/orders/" + order + "/items/" + itemOf(bala, order) + "/hand-over", null)).isEqualTo(409);
+        ok(buyer, "POST", "/orders/" + order + "/schedule-pickup", pickup());
+        assertThat(notices(bala)).contains("PICKUP_SCHEDULED");
+        assertThat(notices(anil)).doesNotContain("PICKUP_SCHEDULED");
+        answer(bala, order, "hand-over");
+        assertThat(statusOf(order)).isEqualTo("IN_TRANSIT");
+        ok(buyer, "POST", "/orders/" + order + "/delivered", null);
+        assertThat(statusOf(order)).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void theBuyerHasNothingToCollectWhenAllBringTheirCrop() throws Exception {
+        String order = place(line(addListing(anil, 30, 2000), 10, 2000));
+        UUID driver = addUser("Driver", 6, false);
+        String offering = addVehicle(driver);
+        answer(anil, order, "accept");
+        pay(order, "TXN999999");
+        String booking = ok(anil, "POST", "/orders/" + order + "/transport", transport(offering, 2)).asText();
+        ok(driver, "POST", "/services/bookings/" + booking + "/accept", null);
+        assertThat(ok(buyer, "GET", "/summary", null).at("/ordersToDo").asInt()).isZero();
+        assertThat(call(buyer, "POST", "/orders/" + order + "/schedule-pickup", pickup())).isEqualTo(409);
+        answer(anil, order, "hand-over");
+        assertThat(statusOf(order)).isEqualTo("IN_TRANSIT");
+        ok(buyer, "POST", "/orders/" + order + "/delivered", null);
+        assertThat(ok(anil, "GET", "/summary", null).at("/moneyComing").decimalValue()).isEqualByComparingTo("20000");
+    }
+
+    @Test
     void unansweredOrderExpiresAndTheListingIsPaused() throws Exception {
         String a = addListing(anil, 30, 1000);
         String order = place(line(a, 10, 1000));
@@ -430,6 +498,38 @@ class MarketFlowTest {
                 "driverName", "Ravi", "driverPhone", "9000000000");
     }
 
+    /** A vehicle that farmers can book. */
+    private String addVehicle(UUID driver) throws Exception {
+        ok(driver, "PUT", "/services/mine", Map.of("name", "Fast Goods", "phone", "9000000001", "pincode", "504001", "radiusKm", 30));
+        List<Map<String, Object>> slots = IntStream.rangeClosed(1, 7)
+                .mapToObj(day -> Map.<String, Object>of("weekday", day, "start", "06:00", "end", "12:00")).toList();
+        String offering = ok(driver, "PUT", "/services/mine/TRANSPORT", Map.of("licenceNumber", "RC-1", "document", PICTURE,
+                "machines", 1, "slots", slots, "prices", List.of(Map.of("workCode", "TRANSPORT_AUTO", "price", 25, "maxLoad", 15))))
+                .at("/offerings/0/id").asText();
+        ok(admin, "POST", "/services/admin/offerings/" + offering + "/decision", Map.of("status", "APPROVED"));
+        return offering;
+    }
+
+    private static Map<String, Object> transport(String offering, int inDays) {
+        return Map.of("offeringId", offering, "workCode", "TRANSPORT_AUTO", "day", LocalDate.now().plusDays(inDays).toString(),
+                "start", "06:00", "pincode", "504001", "place", "Near the temple",
+                "trip", Map.of("toPincode", "504001", "toPlace", "1 Mill Road", "goods", "Rice", "loadQuintals", 10));
+    }
+
+    /** His part as the buyer sees it. */
+    private JsonNode ofAnil(String order) throws Exception {
+        for (JsonNode item : ok(buyer, "GET", "/orders/" + order, null).at("/items")) {
+            if (item.at("/seller/id").asText().equals(anil.toString())) return item;
+        }
+        throw new AssertionError("No item of Anil");
+    }
+
+    private List<String> notices(UUID user) throws Exception {
+        List<String> types = new ArrayList<>();
+        ok(user, "GET", "/notifications", null).at("/items").forEach(n -> types.add(n.at("/type").asText()));
+        return types;
+    }
+
     private String itemOf(UUID seller, String order) throws Exception {
         return ok(seller, "GET", "/orders/" + order, null).at("/items/0/id").asText();
     }
@@ -460,7 +560,7 @@ class MarketFlowTest {
     private org.springframework.mock.web.MockHttpServletResponse send(UUID user, String method, String path, Object body) throws Exception {
         db.flush();
         db.clear();
-        var call = request(HttpMethod.valueOf(method), "/api/market" + path);
+        var call = request(HttpMethod.valueOf(method), (path.startsWith("/services") ? "/api" : "/api/market") + path);
         if (user != null) {
             call.header("Authorization", "Bearer " + jwtUtil.generateToken(user.toString(),
                     Set.of(user.equals(admin) ? "ADMIN" : user.equals(inspector) ? "QUALITY_INSPECTOR" : "FARMER"), 5));

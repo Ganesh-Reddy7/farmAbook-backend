@@ -48,13 +48,19 @@ public interface MarketOrderRepository extends JpaRepository<MarketOrder, UUID> 
 
     /** Orders whose next step is the user's. */
     @Query("""
-            select count(distinct o) from MarketOrder o join o.items i
-            where (o.buyer.userId = :userId and o.status in ('AWAITING_PAYMENT', 'PAID', 'IN_TRANSIT'))
+            select count(distinct o) from MarketOrder o join o.items i left join i.transport t
+            where (o.buyer.userId = :userId and (o.status in ('AWAITING_PAYMENT', 'IN_TRANSIT')
+                       or (o.status = 'PAID' and i.status = 'ACCEPTED'
+                           and (t is null or t.status not in ('ACCEPTED', 'STARTED', 'COMPLETED')))))
                or (i.seller.userId = :userId and ((o.status = 'AWAITING_FARMERS' and i.status = 'PENDING')
-                                               or (o.status = 'PICKUP_SCHEDULED' and i.status = 'ACCEPTED')))""")
+                       or (o.status = 'PICKUP_SCHEDULED' and i.status = 'ACCEPTED')
+                       or (o.status = 'PAID' and i.status = 'ACCEPTED' and t.status in ('ACCEPTED', 'STARTED', 'COMPLETED'))))""")
     long countToDo(@Param("userId") UUID userId);
 
     long countByStatusNotIn(Collection<OrderStatus> statuses);
+
+    @Query("select o from MarketOrder o where exists (select 1 from MarketOrderItem i where i.order = o and i.transport.id = :bookingId)")
+    List<MarketOrder> findByTransport(@Param("bookingId") UUID bookingId);
 
     interface CropSales {
         UUID getCropId();

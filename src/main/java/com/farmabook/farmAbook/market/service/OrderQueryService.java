@@ -5,6 +5,7 @@ import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.market.dto.DisputeDTO;
 import com.farmabook.farmAbook.market.dto.OrderDetailDTO;
 import com.farmabook.farmAbook.market.dto.OrderItemDTO;
+import com.farmabook.farmAbook.market.dto.OrderOfBookingDTO;
 import com.farmabook.farmAbook.market.dto.OrderSummaryDTO;
 import com.farmabook.farmAbook.market.dto.PageDTO;
 import com.farmabook.farmAbook.market.dto.PaymentDTO;
@@ -12,6 +13,7 @@ import com.farmabook.farmAbook.market.dto.PayoutDTO;
 import com.farmabook.farmAbook.market.dto.PersonDTO;
 import com.farmabook.farmAbook.market.dto.RatingDTO;
 import com.farmabook.farmAbook.market.dto.ShipmentDTO;
+import com.farmabook.farmAbook.market.dto.TransportDTO;
 import com.farmabook.farmAbook.market.entity.MarketListing;
 import com.farmabook.farmAbook.market.entity.MarketOrder;
 import com.farmabook.farmAbook.market.entity.MarketOrderItem;
@@ -112,6 +114,15 @@ public class OrderQueryService {
                 o -> toSummary(o, o.getItems(), null));
     }
 
+    /** Null when the vehicle was booked for something else. */
+    @Transactional(readOnly = true)
+    public OrderOfBookingDTO getOfBooking(UUID userId, UUID bookingId) {
+        return orderRepository.findByTransport(bookingId).stream()
+                .filter(order -> order.sellerIds().contains(userId))
+                .map(order -> new OrderOfBookingDTO(order.getId(), order.getOrderNumber()))
+                .findFirst().orElse(null);
+    }
+
     private MarketOrder require(UUID orderId) {
         return orderRepository.findById(orderId).orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
@@ -154,7 +165,7 @@ public class OrderQueryService {
                 order.getState().getNameEn(),
                 !seller || contacts ? order.getDeliveryAddress() : null,
                 contacts && side != TradeSide.BUYING ? profileService.phoneOf(order.getBuyer()) : null,
-                items.stream().map(i -> toItem(i, contacts && !seller, ratings.get(i.getId()))).toList(),
+                items.stream().map(i -> toItem(i, contacts && !seller, ratings.get(i.getId()), seller)).toList(),
                 side == TradeSide.BUYING && order.getStatus() == OrderStatus.AWAITING_PAYMENT
                         ? paymentSettings.instructionsFor(order) : null,
                 seller ? null : paymentRepository.findFirstByOrder_IdOrderBySubmittedAtDesc(order.getId())
@@ -164,11 +175,15 @@ public class OrderQueryService {
                 payouts);
     }
 
-    private OrderItemDTO toItem(MarketOrderItem item, boolean withPhone, RatingDTO rating) {
+    private OrderItemDTO toItem(MarketOrderItem item, boolean withPhone, RatingDTO rating, boolean own) {
+        // The others only need to know that it is coming, not what the farmer tried
+        TransportDTO transport = item.hasTransport() || own && item.getTransport() != null
+                ? TransportDTO.of(item.getTransport(), own) : null;
         MarketListing listing = item.getListing();
         return new OrderItemDTO(item.getId(), listing.getId(), PersonDTO.of(item.getSeller()),
                 withPhone && item.getStatus().isLive() ? profileService.phoneOf(item.getSeller()) : null,
                 item.getVariety(), item.getGrade(), listing.getVillage().getNameEn(), listing.getDistrict().getNameEn(),
-                item.getQuantity(), item.getPrice(), item.getAmount(), item.getStatus(), rating);
+                item.getQuantity(), item.getPrice(), item.getAmount(), item.getStatus(), rating,
+                transport);
     }
 }

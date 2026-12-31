@@ -57,6 +57,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `QUALITY_INSPECTOR` may only use the inspection endpoints of `/api/market/admin`; the rest needs `ADMIN`. Staff roles (`Role.STAFF`) are given in the database and must never be selectable.
 - `market_inspections` keeps every finished inspection as it was that day. A listing only has the result for its present quality; when that changes its report photo becomes `PAST_INSPECTION` and is not deleted.
 - Addresses of buyers are one text that ends with the pincode; `FullAddress.require` checks it before it is saved or used.
+- Normally the buyer collects the crop (`schedule-pickup`). A farmer can bring it instead: `POST /orders/{id}/transport` books a vehicle of the services for the own items of a paid order (`OrderTransportService`). Once the driver agreed (`MarketOrderItem.hasTransport`), the farmer hands over without a planned pickup. The buyer only gets status and day. `market` depends on `booking`, never the other way round; it hears of changes through `BookingChangedEvent`.
 - Payment is manual: buyers pay to `MARKET_UPI_ID`, an admin confirms, and payouts are marked as paid by an admin.
 - Refuse a step with `BusinessRuleException` (409). Its message is translated in the app (`api_error_text.dart`), so change both together.
 
@@ -88,7 +89,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 ## Services (`booking`)
 
-- A new service is only rows in `service_types` and `service_works` (names in en, te, hi; unit `ACRE`, `FOOT`, `HOUR`, `JOB`, `WORKER_DAY` or `KM`), no code. The app needs only a picture for it. There are ten: farm workers, goods transport, drone, borewell, tractor, JCB, combine harvester, transplanting machine, straw baler, motor repair. Only `TRACTOR` is connected to another module.
+- A new service is only rows in `service_types` and `service_works` (names in en, te, hi; unit `ACRE`, `FOOT`, `HOUR`, `JOB`, `WORKER_DAY` or `KM`), no code. The app needs only a picture for it. There are ten: farm workers, goods transport, drone, borewell, tractor, JCB, combine harvester, transplanting machine, straw baler, motor repair. `TRACTOR` is connected to the `tractor` module, and `TRANSPORT` can belong to an order of the `market`.
 - One role for all providers, `SERVICE_PROVIDER`. It can be chosen at the registration, and `PUT /api/services/mine` gives it to any user. Do not add a `ProfileCompletionChecker` for it: the app opens the form of farmers for an incomplete profile.
 - Farmers see a `ServiceOffering` only when an admin approved it. Another licence number needs a new approval, prices and times do not. The photo of the licence is deleted with the decision.
 - A provider is found when the PIN code of the work is within `radius_km` of the base PIN code, in a straight line. Positions are in `pincodes` (GeoNames, CC BY 4.0, the app must name it) and are right within some kilometres. `PincodeService` asks api.postalpincode.in once for a missing one; it has no position, so the one of similar PIN codes is taken.

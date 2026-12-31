@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.market.entity;
 
+import com.farmabook.farmAbook.booking.entity.ServiceBooking;
 import com.farmabook.farmAbook.market.enums.OrderItemStatus;
 import com.farmabook.farmAbook.market.enums.QualityGrade;
 
@@ -65,4 +66,17 @@ public class MarketOrderItem {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 15)
     private OrderItemStatus status;
+
+    /** The vehicle the farmer booked for it, also one that was declined or cancelled. Null without one. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transport_booking_id")
+    private ServiceBooking transport;
+
+    /** The farmer brings it, so the buyer does not have to collect it. */
+    public boolean hasTransport() {
+        return transport != null && switch (transport.getStatus()) {
+            case ACCEPTED, STARTED, COMPLETED -> true;
+            default -> false;
+        };
+    }
 }
