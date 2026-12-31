@@ -1,5 +1,10 @@
 package com.farmabook.farmAbook.booking;
 
+import com.farmabook.farmAbook.cultivation.enums.Season;
+import com.farmabook.farmAbook.common.util.FinancialYear;
+import com.farmabook.farmAbook.catalog.crop.entity.CropMetaData;
+import com.farmabook.farmAbook.cultivation.entity.ParcelCropCycle;
+import com.farmabook.farmAbook.land.entity.Parcel;
 import com.farmabook.farmAbook.booking.service.BookingExpiryJob;
 import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
@@ -110,6 +115,53 @@ class ServiceBookingFlowTest {
         decide(id, "STOPPED");
         ok(provider, "PUT", "/mine/DRONE", offering(1, PICTURE));
         assertThat(ok(provider, "GET", "/mine", null).at("/offerings/0/status").asText()).isEqualTo("STOPPED");
+    }
+
+    @Test
+    void theCostOfFinishedWorkIsInvestedOnce() throws Exception {
+        String id = book(approved(1, 30), DAY, "06:00", "5").asText();
+        String cycle = sownCrop().toString();
+        String add = "/api/investments?amount=2300";
+        String ofBooking = "/api/investments/of-booking/" + id;
+        Map<String, Object> cost = Map.of("cycleId", cycle, "bookingId", id, "description", "Pesticide spraying",
+                "date", TODAY.toString(), "paid", true);
+        ok(provider, "POST", "/bookings/" + id + "/accept", null);
+        refused(409, farmer, "POST", add, cost);
+        toDay(id, TODAY);
+        ok(provider, "POST", "/bookings/" + id + "/complete", Map.of("quantity", 6, "amount", 2300, "paid", true));
+        assertThat(ok(farmer, "GET", ofBooking, null).isNull()).isTrue();
+
+        String investment = ok(farmer, "POST", add, cost).at("/investmentId").asText();
+        JsonNode found = ok(farmer, "GET", ofBooking, null);
+        assertThat(found.at("/investmentId").asText()).isEqualTo(investment);
+        assertThat(found.at("/bookingId").asText()).isEqualTo(id);
+        assertThat(found.at("/amount").asDouble()).isEqualTo(2300);
+        assertThat(found.at("/remainingAmount").asDouble()).isZero();
+        assertThat(ok(provider, "GET", ofBooking, null).isNull()).as("only for the farmer").isTrue();
+        refused(409, farmer, "POST", add, cost);
+
+        ok(farmer, "DELETE", "/api/investments/" + investment, null);
+        assertThat(ok(farmer, "GET", ofBooking, null).isNull()).isTrue();
+        ok(farmer, "POST", add, cost);
+
+        Map<String, Object> unknown = new HashMap<>(cost);
+        unknown.put("bookingId", UUID.randomUUID());
+        refused(404, farmer, "POST", add, unknown);
+    }
+
+    private UUID sownCrop() {
+        Parcel parcel = new Parcel();
+        parcel.setFarmer(db.createQuery("from Farmer where user.userId = :id", Farmer.class)
+                .setParameter("id", farmer).getSingleResult());
+        db.persist(parcel);
+        ParcelCropCycle cycle = new ParcelCropCycle();
+        cycle.setParcel(parcel);
+        cycle.setCrop(db.createQuery("from CropMetaData", CropMetaData.class).setMaxResults(1).getSingleResult());
+        cycle.setYear(FinancialYear.of(TODAY).startYear());
+        cycle.setSeason(Season.RABI);
+        db.persist(cycle);
+        db.flush();
+        return cycle.getCycleId();
     }
 
     @Test
@@ -429,7 +481,7 @@ class ServiceBookingFlowTest {
 
     private MockHttpServletResponse send(UUID as, String method, String path, Object body) throws Exception {
         db.flush();
-        var request = request(HttpMethod.valueOf(method), "/api/services" + path)
+        var request = request(HttpMethod.valueOf(method), path.startsWith("/api") ? path : "/api/services" + path)
                 .header("Authorization", "Bearer " + token(as)).contentType(MediaType.APPLICATION_JSON);
         if (body != null) request.content(json.writeValueAsString(body));
         MockHttpServletResponse response = mockMvc.perform(request).andReturn().getResponse();

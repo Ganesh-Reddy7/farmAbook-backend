@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.cultivation.controller;
 
+import com.farmabook.farmAbook.booking.service.BookingQueryService;
 import com.farmabook.farmAbook.catalog.crop.entity.CropMetaData;
 import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
 import com.farmabook.farmAbook.common.config.SecurityConfig;
@@ -60,6 +61,7 @@ class InvestmentPaymentApiTest {
     @MockitoBean private WorkerRepository workerRepository;
     @MockitoBean private ParcelCropCycleRepository cycleRepository;
     @MockitoBean private CropCycleTotalsService totalsService;
+    @MockitoBean private BookingQueryService bookingQueryService;
 
     private final ParcelCropCycle cycle = new ParcelCropCycle();
     private final Investment investment = new Investment();

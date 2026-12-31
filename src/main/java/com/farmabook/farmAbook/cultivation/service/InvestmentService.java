@@ -1,5 +1,7 @@
 package com.farmabook.farmAbook.cultivation.service;
 
+import com.farmabook.farmAbook.common.exception.BusinessRuleException;
+import com.farmabook.farmAbook.booking.service.BookingQueryService;
 import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
 import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.util.FinancialYear;
@@ -39,14 +41,17 @@ public class InvestmentService {
     @Autowired private ParcelCropCycleRepository parcelCropCycleRepository;
     @Autowired private CropCycleTotalsService cropCycleTotalsService;
     @Autowired private CropNameService cropNameService;
+    @Autowired private BookingQueryService bookingQueryService;
 
     // ---- Create investment without workers ----
     @Transactional
     public InvestmentDTO createInvestment(UUID userId, Double amount, InvestmentCreateRequestDTO dto) {
         Farmer farmer = getOwnedFarmer(userId);
         ParcelCropCycle cycle = getOwnedCycle(farmer, dto.getCycleId());
+        if (dto.getBookingId() != null) requireNewCost(userId, dto.getBookingId());
 
         Investment investment = new Investment();
+        investment.setBookingId(dto.getBookingId());
         investment.setAmount(amount);
         investment.setRemainingAmount(dto.isPaid() ? 0.0 : amount);
         investment.setDescription(dto.getDescription());
@@ -120,6 +125,13 @@ public class InvestmentService {
             throw new AccessDeniedException("You do not have permission to view this investment");
         }
         return mapToDTO(inv);
+    }
+
+    // ---- The investment with the cost of a booked service, null when it was not added ----
+    @Transactional(readOnly = true)
+    public InvestmentDTO getInvestmentOfBooking(UUID userId, UUID bookingId) {
+        return investmentRepository.findByBookingIdAndFarmer_User_UserIdAndIsActiveTrue(bookingId, userId)
+                .map(this::mapToDTO).orElse(null);
     }
 
     // ---- Soft-delete ----
@@ -219,6 +231,16 @@ public class InvestmentService {
 
     // ------------------ HELPERS ------------------ //
 
+    /** The cost of a booking counts once, and only when the work is done. */
+    private void requireNewCost(UUID userId, UUID bookingId) {
+        if (!bookingQueryService.isDoneFor(userId, bookingId)) {
+            throw new BusinessRuleException("This work is not finished yet");
+        }
+        if (investmentRepository.findByBookingIdAndFarmer_User_UserIdAndIsActiveTrue(bookingId, userId).isPresent()) {
+            throw new BusinessRuleException("This booking is already in your investments");
+        }
+    }
+
     private Farmer getOwnedFarmer(UUID userId) {
         return farmerRepository.findByUser_UserId(userId)
                 .orElseThrow(() -> new RuntimeException("Farmer profile not found for user " + userId));
@@ -259,6 +281,7 @@ public class InvestmentService {
         dto.setAmount(inv.getAmount());
         dto.setRemainingAmount(inv.getRemainingAmount());
         dto.setDescription(inv.getDescription());
+        dto.setBookingId(inv.getBookingId());
         dto.setDate(inv.getDate() != null ? inv.getDate().toString() : null);
 
         ParcelCropCycle cycle = inv.getCropCycle();

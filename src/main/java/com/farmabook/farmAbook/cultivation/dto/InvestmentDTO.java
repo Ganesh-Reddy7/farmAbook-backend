@@ -19,4 +19,5 @@ public class InvestmentDTO {
     private String cropDisplayName;
     private Integer year;
     private  Season season;
+    private UUID bookingId; // null unless it is the cost of a booked service
 }

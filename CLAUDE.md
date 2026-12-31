@@ -100,6 +100,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Bookings keep name, phone, price and time from when they were made. The other side's phone is only sent while a booking is open or completed.
 - `BookingExpiryJob` closes requests without an answer (24 hours, at the latest when the time begins), accepted work not finished after 7 days, and bookings of closed accounts.
 - Farmers pay the provider directly. Agrivo keeps only the amount and whether it was paid.
+- A farmer can add the cost of a finished booking to a crop: `POST /api/investments` with `bookingId` (`Investment.bookingId`), once per booking until that investment is removed. `cultivation` depends on `booking`, never the other way round. Whether it was paid is only taken over when adding; later changes in one do not change the other.
 - `service_events` is the history of a booking and the notices in one.
 
 ## Booked tractor work

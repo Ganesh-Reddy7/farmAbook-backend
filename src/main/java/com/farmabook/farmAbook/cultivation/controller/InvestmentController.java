@@ -61,6 +61,15 @@ public class InvestmentController {
                 investmentService.getInvestmentById(userId, investmentId));
     }
 
+    /** Of a booked service. The response is null when its cost was not added yet. */
+    @GetMapping("/of-booking/{bookingId}")
+    public ResponseEntity<ApiResponse<InvestmentDTO>> getInvestmentOfBooking(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID bookingId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investment fetched successfully",
+                investmentService.getInvestmentOfBooking(userId, bookingId));
+    }
+
     @DeleteMapping("/{investmentId}")
     public ResponseEntity<ApiResponse<Void>> deleteInvestment(
             @AuthenticationPrincipal UUID userId,

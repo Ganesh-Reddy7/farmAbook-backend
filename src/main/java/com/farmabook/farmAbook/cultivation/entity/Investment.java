@@ -53,6 +53,10 @@ public class Investment {
     @JoinColumn(name = "cycle_id", referencedColumnName = "cycle_id")
     private ParcelCropCycle cropCycle;
 
+    /** The booked service it is the cost of, if any. */
+    @Column(name = "booking_id")
+    private UUID bookingId;
+
     @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Worker> workers = new ArrayList<>();
 

@@ -15,4 +15,5 @@ public class InvestmentCreateRequestDTO {
     private String description;
     private String date; // yyyy-MM-dd
     private boolean paid; // optional, false when left out
+    private UUID bookingId; // the finished service booking it is the cost of, optional
 }
