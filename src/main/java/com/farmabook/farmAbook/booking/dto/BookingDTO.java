@@ -36,6 +36,7 @@ public record BookingDTO(
         String district,
         int distanceKm,
         String note,
+        TripDTO trip,
         BigDecimal price,
         BigDecimal quantity,
         BigDecimal amount,

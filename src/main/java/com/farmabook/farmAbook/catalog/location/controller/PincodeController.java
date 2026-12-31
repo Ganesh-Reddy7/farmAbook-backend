@@ -26,4 +26,11 @@ public class PincodeController {
     public ResponseEntity<ApiResponse<PincodeDTO>> find(@PathVariable String pincode) {
         return ApiResponseUtil.success("PIN code found", PincodeDTO.of(pincodeService.require(pincode)));
     }
+
+    /** About how many km it is by road. */
+    @GetMapping("/{from}/road/{to}")
+    public ResponseEntity<ApiResponse<Integer>> getRoad(@PathVariable String from, @PathVariable String to) {
+        return ApiResponseUtil.success("Distance estimated",
+                PincodeService.roadKilometres(pincodeService.require(from), pincodeService.require(to)));
+    }
 }

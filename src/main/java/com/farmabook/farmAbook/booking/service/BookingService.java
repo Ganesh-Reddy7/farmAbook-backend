@@ -6,10 +6,12 @@ import com.farmabook.farmAbook.booking.dto.BookingReasonDTO;
 import com.farmabook.farmAbook.booking.dto.BookingRequestDTO;
 import com.farmabook.farmAbook.booking.dto.BookingResultDTO;
 import com.farmabook.farmAbook.booking.dto.DaySlotsDTO;
+import com.farmabook.farmAbook.booking.dto.TripRequestDTO;
 import com.farmabook.farmAbook.booking.entity.ServiceBooking;
 import com.farmabook.farmAbook.booking.entity.ServiceOffering;
 import com.farmabook.farmAbook.booking.entity.ServiceRating;
 import com.farmabook.farmAbook.booking.entity.ServiceWork;
+import com.farmabook.farmAbook.booking.entity.Trip;
 import com.farmabook.farmAbook.booking.entity.WorkPrice;
 import com.farmabook.farmAbook.booking.enums.BookingSide;
 import com.farmabook.farmAbook.booking.enums.BookingStatus;
@@ -29,7 +31,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -92,10 +93,17 @@ public class BookingService {
             throw new BusinessRuleException("This service is not available at the moment");
         }
         boolean workers = work.getUnit() == PriceUnit.WORKER_DAY;
-        if (workers ? dto.workers() == null || dto.days() == null : dto.quantity() == null) {
-            throw new BusinessRuleException(workers ? "Please choose the number of workers and days" : "Quantity is required");
+        Trip trip = work.getUnit() == PriceUnit.KM ? readTrip(dto, price) : null;
+        BigDecimal quantity = dto.quantity();
+        if (workers) {
+            if (dto.workers() == null || dto.days() == null) {
+                throw new BusinessRuleException("Please choose the number of workers and days");
+            }
+            quantity = BigDecimal.valueOf(dto.workers() * dto.days());
+        } else if (quantity == null && trip != null) {
+            quantity = BigDecimal.valueOf(PincodeService.roadKilometres(pincode, trip.getToPincode()));
         }
-        BigDecimal quantity = workers ? BigDecimal.valueOf(dto.workers() * dto.days()) : dto.quantity();
+        if (quantity == null) throw new BusinessRuleException("Quantity is required");
         if (!price.accepts(workers ? BigDecimal.valueOf(dto.workers()) : quantity)) {
             throw new BusinessRuleException("The quantity is outside what this provider accepts");
         }
@@ -120,9 +128,10 @@ public class BookingService {
         booking.setPincode(pincode);
         booking.setPlace(dto.place().trim());
         booking.setNote(dto.note() == null || dto.note().isBlank() ? null : dto.note().trim());
+        booking.setTrip(trip);
         booking.setPrice(price.price());
         booking.setQuantity(quantity);
-        booking.setAmount(price.price().multiply(quantity).setScale(2, RoundingMode.HALF_UP));
+        booking.setAmount(price.amount(quantity));
         bookingRepository.save(booking);
         notices.toProvider(ServiceEventType.REQUESTED, booking);
         return booking.getId();
@@ -236,6 +245,16 @@ public class BookingService {
         booking.setReason(CancelReason.OTHER);
         if (ofFarmer) notices.toProvider(ServiceEventType.CANCELLED, booking);
         else notices.toFarmer(ServiceEventType.CANCELLED, booking);
+    }
+
+    private Trip readTrip(BookingRequestDTO dto, WorkPrice price) {
+        TripRequestDTO trip = dto.trip();
+        if (trip == null) throw new BusinessRuleException("Please enter where the goods go");
+        if (price.maxLoad() != null && trip.loadQuintals().compareTo(price.maxLoad()) > 0) {
+            throw new BusinessRuleException("This load is too heavy for the vehicle");
+        }
+        return new Trip(pincodeService.require(trip.toPincode()), trip.toPlace().trim(), trip.goods().trim(),
+                trip.loadQuintals(), price.minCharge());
     }
 
     /** Takes a free time for the booking. The offering must be locked. */

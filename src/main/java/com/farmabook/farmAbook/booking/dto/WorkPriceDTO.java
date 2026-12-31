@@ -10,5 +10,7 @@ public record WorkPriceDTO(
         PriceUnit unit,
         BigDecimal price,
         BigDecimal minQuantity,
-        BigDecimal maxQuantity) {
+        BigDecimal maxQuantity,
+        BigDecimal minCharge,
+        BigDecimal maxLoad) {
 }

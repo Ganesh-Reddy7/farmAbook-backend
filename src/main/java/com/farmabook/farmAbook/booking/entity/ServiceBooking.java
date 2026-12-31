@@ -5,6 +5,7 @@ import com.farmabook.farmAbook.booking.enums.CancelReason;
 import com.farmabook.farmAbook.catalog.location.entity.Pincode;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -88,6 +89,10 @@ public class ServiceBooking {
     /** Village and landmark. */
     @Column(nullable = false, length = 300)
     private String place;
+
+    /** Null unless goods are taken somewhere. */
+    @Embedded
+    private Trip trip;
 
     @Column(length = 500)
     private String note;

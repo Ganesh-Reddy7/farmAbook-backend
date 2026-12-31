@@ -29,10 +29,10 @@ public interface ServiceBookingRepository extends JpaRepository<ServiceBooking, 
     @Query("select b from ServiceBooking b where b.id = :id")
     Optional<ServiceBooking> lock(UUID id);
 
-    @EntityGraph(attributePaths = {"offering.provider.base", "offering.type", "work", "pincode"})
+    @EntityGraph(attributePaths = {"offering.provider.base", "offering.type", "work", "pincode", "trip.toPincode"})
     Page<ServiceBooking> findByFarmerIdAndStatusIn(UUID farmerId, Collection<BookingStatus> statuses, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"offering.provider.base", "offering.type", "work", "pincode"})
+    @EntityGraph(attributePaths = {"offering.provider.base", "offering.type", "work", "pincode", "trip.toPincode"})
     Page<ServiceBooking> findByOffering_Provider_UserIdAndStatusIn(
             UUID providerId, Collection<BookingStatus> statuses, Pageable pageable);
 

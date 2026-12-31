@@ -5,5 +5,8 @@ public enum PriceUnit {
     ACRE, FOOT, HOUR, JOB,
 
     /** One worker for one day. The limits of such a price are numbers of workers. */
-    WORKER_DAY
+    WORKER_DAY,
+
+    /** Goods from one place to another, with a lowest charge and a largest load. */
+    KM
 }

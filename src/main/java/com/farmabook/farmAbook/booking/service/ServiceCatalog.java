@@ -62,7 +62,7 @@ public class ServiceCatalog {
                 .map(work -> {
                     WorkPrice p = offering.getPrices().get(work.getCode());
                     return new WorkPriceDTO(work.getCode(), work.getName().text(), work.getUnit(), p.price(),
-                            p.minQuantity(), p.maxQuantity());
+                            p.minQuantity(), p.maxQuantity(), p.minCharge(), p.maxLoad());
                 }).toList();
     }
 

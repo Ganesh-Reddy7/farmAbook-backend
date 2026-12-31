@@ -5,6 +5,7 @@ import com.farmabook.farmAbook.booking.dto.BookingDetailDTO;
 import com.farmabook.farmAbook.booking.dto.PageDTO;
 import com.farmabook.farmAbook.booking.dto.ReviewDTO;
 import com.farmabook.farmAbook.booking.dto.ServiceSummaryDTO;
+import com.farmabook.farmAbook.booking.dto.TripDTO;
 import com.farmabook.farmAbook.booking.entity.ServiceBooking;
 import com.farmabook.farmAbook.booking.entity.ServiceProvider;
 import com.farmabook.farmAbook.booking.entity.ServiceRating;
@@ -116,7 +117,7 @@ public class BookingQueryService {
                 side == BookingSide.FARMER ? provider.getName() : b.getFarmerName(), contact ? phone : null,
                 b.getDay(), b.getDays(), b.getWorkers(), b.getStartTime(), b.getEndTime(), b.getPincode().getPincode(), b.getPlace(),
                 b.getPincode().getDistrict(), ServiceSearch.kilometres(b.getPincode().distanceTo(provider.getBase())),
-                b.getNote(), b.getPrice(), b.getQuantity(), b.getAmount(), b.getFinalQuantity(), b.getFinalAmount(),
+                b.getNote(), TripDTO.of(b.getTrip()), b.getPrice(), b.getQuantity(), b.getAmount(), b.getFinalQuantity(), b.getFinalAmount(),
                 b.getPaidAt(), b.getStatus(), b.getReason(), b.getReasonNote(), b.getAnswerBy(), rated, b.getCreatedAt());
     }
 }

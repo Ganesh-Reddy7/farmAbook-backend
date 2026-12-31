@@ -187,7 +187,10 @@ public class ServiceProviderService {
             if (p.minQuantity() != null && p.maxQuantity() != null && p.minQuantity().compareTo(p.maxQuantity()) > 0) {
                 throw new BusinessRuleException("The smallest quantity is larger than the largest");
             }
-            prices.put(p.workCode(), new WorkPrice(scaled(p.price()), scaled(p.minQuantity()), scaled(p.maxQuantity())));
+            boolean transport = work.getUnit() == PriceUnit.KM;
+            if (transport && p.maxLoad() == null) throw new BusinessRuleException("Please enter the largest load");
+            prices.put(p.workCode(), new WorkPrice(scaled(p.price()), scaled(p.minQuantity()), scaled(p.maxQuantity()),
+                    transport ? scaled(p.minCharge()) : null, transport ? scaled(p.maxLoad()) : null));
         }
         return prices;
     }

@@ -36,6 +36,7 @@ class EndpointAccessTest {
             "PasswordResetController.requestCode",
             "PasswordResetController.resetPassword", // needs the code of the user
             "PincodeController.find",
+            "PincodeController.getRoad",
             "RoleController.getSignupRoles",
             "ServiceController.findProviders",
             "ServiceController.getTypes",

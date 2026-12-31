@@ -33,7 +33,9 @@ public record OfferingRequestDTO(
             @NotBlank String workCode,
             @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price,
             @DecimalMin("0.01") @Digits(integer = 6, fraction = 2) BigDecimal minQuantity,
-            @DecimalMin("0.01") @Digits(integer = 6, fraction = 2) BigDecimal maxQuantity) {
+            @DecimalMin("0.01") @Digits(integer = 6, fraction = 2) BigDecimal maxQuantity,
+            @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal minCharge,
+            @DecimalMin("0.01") @Digits(integer = 6, fraction = 2) BigDecimal maxLoad) {
     }
 
     public record Slot(@NotNull @Min(1) @Max(7) Short weekday, @NotNull LocalTime start, @NotNull LocalTime end) {

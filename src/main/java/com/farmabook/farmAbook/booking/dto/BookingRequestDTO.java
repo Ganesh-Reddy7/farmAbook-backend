@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.booking.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -15,7 +16,8 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 /**
- * Workers are booked with their number and the days in a row, everything else with a quantity.
+ * Workers are booked with their number and the days in a row, everything else with a quantity. Transport needs a trip;
+ * without a quantity its km are estimated.
  */
 public record BookingRequestDTO(
         @NotNull(message = "Provider is required") UUID offeringId,
@@ -27,5 +29,6 @@ public record BookingRequestDTO(
         @NotNull(message = "Time is required") LocalTime start,
         @NotNull(message = "PIN code is required") @Pattern(regexp = "[1-9]\\d{5}", message = "PIN code must have 6 digits") String pincode,
         @NotBlank(message = "Place is required") @Size(max = 300) String place,
-        @Size(max = 500) String note) {
+        @Size(max = 500) String note,
+        @Valid TripRequestDTO trip) {
 }

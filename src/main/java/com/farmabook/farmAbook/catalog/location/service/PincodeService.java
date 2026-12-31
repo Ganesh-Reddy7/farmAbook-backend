@@ -18,6 +18,8 @@ import java.util.Optional;
 @Service
 public class PincodeService {
 
+    private static final int SHORTEST_ROAD = 5;
+
     private final PincodeRepository repository;
     private final PincodeApiClient api;
 
@@ -41,6 +43,14 @@ public class PincodeService {
     @Transactional
     public Pincode require(String pincode) {
         return find(pincode).orElseThrow(() -> new BusinessRuleException("This PIN code was not found"));
+    }
+
+    /**
+     * An estimate for the road, as the positions are only those of PIN codes: 30% more than the straight line, and some
+     * km inside of one PIN code.
+     */
+    public static int roadKilometres(Pincode from, Pincode to) {
+        return Math.max(SHORTEST_ROAD, (int) Math.round(from.distanceTo(to) * 1.3));
     }
 
     private Optional<Pincode> ask(String pincode) {

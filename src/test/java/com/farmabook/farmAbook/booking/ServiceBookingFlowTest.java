@@ -244,6 +244,42 @@ class ServiceBookingFlowTest {
     }
 
     @Test
+    void goodsAreTakenSomewhereByTheKm() throws Exception {
+        saveProfile(30);
+        Map<String, Object> price = new HashMap<>(Map.of("workCode", "TRANSPORT_MINI", "price", 25, "minCharge", 800, "maxQuantity", 3000));
+        Map<String, Object> vehicle = new HashMap<>(offering(1, PICTURE));
+        vehicle.put("prices", List.of(price));
+        refused(409, provider, "PUT", "/mine/TRANSPORT", vehicle); // the largest load is missing
+        price.put("maxLoad", 15);
+        String offering = ok(provider, "PUT", "/mine/TRANSPORT", vehicle).at("/offerings/0/id").asText();
+        decide(offering, "APPROVED");
+
+        Map<String, Object> trip = new HashMap<>(Map.of("toPincode", KOMAROLU, "toPlace", "Market yard", "goods", "Chilli", "loadQuintals", 16));
+        Map<String, Object> wish = new HashMap<>(Map.of("offeringId", offering, "workCode", "TRANSPORT_MINI",
+                "day", DAY.toString(), "start", "06:00", "pincode", GIDDALUR, "place", "Near the temple"));
+        refused(409, farmer, "POST", "/bookings", wish); // no trip
+        wish.put("trip", trip);
+        refused(409, farmer, "POST", "/bookings", wish); // too heavy
+        trip.put("loadQuintals", 12);
+        trip.put("toPincode", "12");
+        refused(400, farmer, "POST", "/bookings", wish);
+        trip.put("toPincode", KOMAROLU);
+        String id = ok(farmer, "POST", "/bookings", wish).asText();
+        JsonNode booking = ok(provider, "GET", "/bookings?side=PROVIDER", null).at("/items/0");
+        assertThat(booking.at("/quantity").asInt()).as("estimated").isBetween(7, 40);
+        assertThat(booking.at("/amount").asInt()).as("the lowest charge").isBetween(800, 1000);
+        assertThat(booking.at("/trip/toPlace").asText()).isEqualTo("Market yard");
+        assertThat(booking.at("/trip/goods").asText()).isEqualTo("Chilli");
+        assertThat(booking.at("/trip/minCharge").asInt()).isEqualTo(800);
+
+        trip.put("toPincode", DELHI); // the radius counts only for the loading place
+        wish.putAll(Map.of("day", DAY.plusDays(1).toString(), "quantity", 1900));
+        id = ok(farmer, "POST", "/bookings", wish).asText();
+        assertThat(ok(farmer, "GET", "/bookings/" + id, null).at("/booking/amount").asInt()).isEqualTo(47500);
+        assertThat(ok(farmer, "GET", "/bookings?side=FARMER", null).at("/items")).hasSize(2);
+    }
+
+    @Test
     void closedBookingsGiveTheirTimeBack() throws Exception {
         String offering = approved(1, 30);
         String id = book(offering, DAY, "06:00", "5").asText();
