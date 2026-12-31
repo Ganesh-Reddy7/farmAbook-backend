@@ -11,12 +11,16 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** One cost for several crops. {@code bookingId} is the finished service booking it is the cost of, optional. */
+/**
+ * One cost for several crops. {@code bookingId} is the finished service booking, or {@code dealId} the finished rent of
+ * Rent & Buy, it is the cost of. Both are optional.
+ */
 public record InvestmentSplitRequestDTO(
         @Size(max = 255) String description,
         @NotNull(message = "Date is required") LocalDate date,
         boolean paid,
         UUID bookingId,
+        UUID dealId,
         @NotNull @Size(min = 2, max = 20, message = "Choose 2 to 20 crops") List<@Valid @NotNull Share> shares) {
 
     public record Share(

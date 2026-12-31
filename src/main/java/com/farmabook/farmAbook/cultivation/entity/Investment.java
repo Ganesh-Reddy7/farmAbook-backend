@@ -57,6 +57,10 @@ public class Investment {
     @Column(name = "booking_id")
     private UUID bookingId;
 
+    /** The finished rent in Rent & Buy it is the cost of, if any. */
+    @Column(name = "deal_id")
+    private UUID dealId;
+
     @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Worker> workers = new ArrayList<>();
 

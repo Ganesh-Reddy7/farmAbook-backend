@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,11 +50,13 @@ public class BookingJobs {
     private final FarmerRepository farmerRepository;
     private final TractorFuelService fuelService;
     private final BookingQueryService bookingQueryService;
+    private final MachineRents machineRents;
 
     public BookingJobs(TractorScheduleRepository scheduleRepository, TractorRepository tractorRepository,
                        TractorEquipmentRepository equipmentRepository, TractorClientRepository clientRepository,
                        TractorActivityRepository activityRepository, FarmerRepository farmerRepository,
-                       TractorFuelService fuelService, BookingQueryService bookingQueryService) {
+                       TractorFuelService fuelService, BookingQueryService bookingQueryService,
+                       MachineRents machineRents) {
         this.scheduleRepository = scheduleRepository;
         this.tractorRepository = tractorRepository;
         this.equipmentRepository = equipmentRepository;
@@ -62,6 +65,7 @@ public class BookingJobs {
         this.farmerRepository = farmerRepository;
         this.fuelService = fuelService;
         this.bookingQueryService = bookingQueryService;
+        this.machineRents = machineRents;
     }
 
     /** Must run in the transaction of the booking. */
@@ -90,11 +94,13 @@ public class BookingJobs {
         if (tractors.isEmpty()) return;
         TractorSchedule job = scheduleRepository.findByBookingId(booking.getId()).orElseGet(TractorSchedule::new);
         // Not the own job, which can still have the time from before the booking was moved
-        List<Long> busy = scheduleRepository.findBusyTractors(farmer.getId(), booking.getId(),
+        List<Long> busy = new ArrayList<>(scheduleRepository.findBusyTractors(farmer.getId(), booking.getId(),
                 booking.getDay().atStartOfDay(), booking.getDay().plusDays(1).atStartOfDay()).stream()
                 .filter(p -> p.getStart().isBefore(booking.getDay().atTime(booking.getEndTime()))
                         && TractorTimes.endOf(p.getStart(), p.getAcres()).isAfter(booking.begins()))
-                .map(TractorScheduleRepository.Planned::getTractorId).toList();
+                .map(TractorScheduleRepository.Planned::getTractorId).toList());
+        machineRents.find(List.of(booking.providerId()), booking.getDay(), booking.getDay())
+                .forEach(rent -> busy.add(rent.getTractorId()));
         Tractor tractor = tractors.stream().filter(t -> !busy.contains(t.getId())).findFirst().orElse(tractors.get(0));
         EquipmentType type = equipmentType(booking.getWork().getCode());
         TractorEquipment equipment = equipmentRepository

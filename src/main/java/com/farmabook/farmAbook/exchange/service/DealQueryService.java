@@ -71,14 +71,22 @@ public class DealQueryService {
         DealSide side = DealService.sideOf(userId, deal);
         ExchangeItem item = deal.getItem();
         boolean owner = side == DealSide.OWNER;
+        boolean showsPlace = owner || deal.getStatus().showsPhone();
         var rating = ratingRepository.findAverage(owner ? deal.getTakerId() : item.getOwnerId());
         List<ReviewDTO> reviews = ratingRepository.findByDealIdOrderByCreatedAt(dealId).stream().map(ReviewDTO::of).toList();
         return new DealDetailDTO(toDTO(deal, side, mapper.firstPhotos(List.of(item.getId())).get(item.getId())),
                 ItemMapper.region(item.getPincode()),
-                owner || deal.getStatus().showsPhone() ? item.getPlace() : null,
+                showsPlace ? item.getPincode().getPincode() : null, showsPlace ? item.getPlace() : null,
                 item.getKind().getNeedsPapers(), deal.getNote(), deal.getReasonNote(),
                 ItemService.stars(rating), rating.getCount(),
                 reviews.stream().anyMatch(r -> r.byOwner() == owner), reviews, stepsOf(dealId));
+    }
+
+    /** Whether the user rented it and gave it back. */
+    @Transactional(readOnly = true)
+    public boolean isRentDoneFor(UUID takerId, UUID dealId) {
+        return dealRepository.findById(dealId).filter(d -> d.isRent() && d.getTakerId().equals(takerId)
+                && d.getStatus() == DealStatus.COMPLETED).isPresent();
     }
 
     /** Some steps are told to both sides, but shown once. */

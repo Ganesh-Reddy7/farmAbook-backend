@@ -80,6 +80,15 @@ public class InvestmentController {
                 investmentService.getInvestmentsOfBooking(userId, bookingId));
     }
 
+    /** Of a rent paid in Rent & Buy, one per crop. Empty when it was not added yet. */
+    @GetMapping("/of-deal/{dealId}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsOfDeal(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID dealId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsOfDeal(userId, dealId));
+    }
+
     @DeleteMapping("/{investmentId}")
     public ResponseEntity<ApiResponse<Void>> deleteInvestment(
             @AuthenticationPrincipal UUID userId,

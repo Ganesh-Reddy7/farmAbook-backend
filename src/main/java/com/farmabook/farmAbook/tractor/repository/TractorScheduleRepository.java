@@ -42,6 +42,13 @@ public interface TractorScheduleRepository extends JpaRepository<TractorSchedule
               and s.status in ('PENDING', 'IN_PROGRESS', 'PAUSED') and s.scheduleDateTime >= :from and s.scheduleDateTime < :to""")
     List<Planned> findPlanned(Collection<UUID> userIds, LocalDateTime from, LocalDateTime to);
 
+    /** Unfinished work with the tractor or the equipment, one of which is null. */
+    @Query("""
+            select count(s) > 0 from TractorSchedule s
+            where (s.tractorId = :tractorId or s.equipment.id = :equipmentId)
+              and s.status in ('PENDING', 'IN_PROGRESS', 'PAUSED') and s.scheduleDateTime >= :from and s.scheduleDateTime < :to""")
+    boolean existsPlanned(Long tractorId, UUID equipmentId, LocalDateTime from, LocalDateTime to);
+
     /** Like {@link #findPlanned} for one farmer, with the jobs of all bookings but one. */
     @Query("""
             select s.tractorId as tractorId, s.scheduleDateTime as start, s.areaInAcres as acres

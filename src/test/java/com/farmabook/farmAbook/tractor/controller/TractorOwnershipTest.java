@@ -24,6 +24,8 @@ import com.farmabook.farmAbook.tractor.repository.TractorExpenseRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorFuelCheckRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorScheduleRepository;
+import com.farmabook.farmAbook.tractor.service.MachineOfferService;
+import com.farmabook.farmAbook.tractor.service.MachineRents;
 import com.farmabook.farmAbook.tractor.service.TractorActivityService;
 import com.farmabook.farmAbook.tractor.service.TractorClientService;
 import com.farmabook.farmAbook.tractor.service.TractorEquipmentService;
@@ -79,6 +81,8 @@ class TractorOwnershipTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtUtil jwtUtil;
+    @MockitoBean private MachineRents machineRents;
+    @MockitoBean private MachineOfferService machineOfferService;
     @MockitoBean private BookingJobs bookingJobs;
     @MockitoBean private BookingService bookingService;
     @MockitoBean private FarmerRepository farmerRepository;

@@ -45,6 +45,7 @@ public class TractorActivityService {
     private final TractorEquipmentService equipmentService;
     private final TractorFuelService fuelService;
     private final BookingJobs bookingJobs;
+    private final MachineOfferService machineOfferService;
 
     public TractorActivityService(
             TractorActivityRepository activityRepository,
@@ -53,7 +54,8 @@ public class TractorActivityService {
             TractorClientRepository clientRepository,
             TractorEquipmentService equipmentService,
             TractorFuelService fuelService,
-            BookingJobs bookingJobs
+            BookingJobs bookingJobs,
+            MachineOfferService machineOfferService
     ) {
         this.activityRepository = activityRepository;
         this.tractorRepository = tractorRepository;
@@ -62,6 +64,7 @@ public class TractorActivityService {
         this.equipmentService = equipmentService;
         this.fuelService = fuelService;
         this.bookingJobs = bookingJobs;
+        this.machineOfferService = machineOfferService;
     }
 
     private Tractor getOwnedTractor(UUID userId, Long id) {
@@ -119,6 +122,7 @@ public class TractorActivityService {
         activity.setAmountPaid(paid);
 
         bookingJobs.link(activity, dto.getBookingId());
+        machineOfferService.link(activity, userId, dto.getDealId());
         activity.recalculateAmounts();
 
         return activityRepository.save(activity);
@@ -380,6 +384,7 @@ public class TractorActivityService {
         dto.setFuelLitres(activity.getFuelLitres());
         dto.setFuelCost(activity.getFuelCost());
         dto.setBookingId(activity.getBookingId());
+        dto.setDealId(activity.getDealId());
         return dto;
     }
 }

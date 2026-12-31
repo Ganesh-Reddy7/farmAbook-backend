@@ -6,10 +6,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** The place is null for the other side until the owner agreed. */
+/** Pincode and place are null for the other side until the owner agreed. */
 public record DealDetailDTO(
         DealDTO deal,
         String region,
+        String pincode,
         String place,
         boolean needsPapers,
         String note,

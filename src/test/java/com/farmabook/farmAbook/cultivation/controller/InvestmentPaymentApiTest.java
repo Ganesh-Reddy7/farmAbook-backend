@@ -14,6 +14,7 @@ import com.farmabook.farmAbook.cultivation.repository.ParcelCropCycleRepository;
 import com.farmabook.farmAbook.cultivation.repository.WorkerRepository;
 import com.farmabook.farmAbook.cultivation.service.CropCycleTotalsService;
 import com.farmabook.farmAbook.cultivation.service.InvestmentService;
+import com.farmabook.farmAbook.exchange.service.DealQueryService;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.land.entity.Parcel;
@@ -56,6 +57,7 @@ class InvestmentPaymentApiTest {
     private static final UUID INVESTMENT = UUID.randomUUID();
 
     @Autowired private MockMvc mockMvc;
+    @MockitoBean private DealQueryService dealQueryService;
     @MockitoBean private FarmerRepository farmerRepository;
     @MockitoBean private InvestmentRepository investmentRepository;
     @MockitoBean private WorkerRepository workerRepository;

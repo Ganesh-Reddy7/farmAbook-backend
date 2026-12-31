@@ -36,4 +36,6 @@ public interface TractorActivityRepository extends JpaRepository<TractorActivity
     );
 
     Optional<TractorActivity> findByBookingId(UUID bookingId);
+
+    Optional<TractorActivity> findByDealId(UUID dealId);
 }

@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `MachineOfferFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -113,6 +113,9 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Renting goes requested, accepted, handed over, completed; buying has no handing over. Prices are for one piece, the rent also for one day, and the last day counts.
 - Phones and the exact place are only sent once the owner accepted (`DealStatus.showsPhone`). Farmers pay each other directly; Agrivo keeps only the amount, the deposit and whether it was paid.
 - `ExchangeJob` closes requests without an answer (48 hours, at the latest at the end of the first day), rents that never began, sales not finished after 14 days and deals of closed accounts. It reminds both sides on the last day and once more when it is late.
+- `tractor` and `cultivation` depend on `exchange`, never the other way round. It tells them with `DealChangedEvent` and asks `ItemPlans` before a deal is accepted.
+- A tractor or equipment is offered with `POST /api/tractor-offers` (always one piece); `tractor_offers` connects it to its item. While it is rented out (`MachineRents`) it cannot be planned for jobs and takes no bookings, and planned work blocks accepting a rent. A sold tractor becomes inactive, sold equipment is hidden; their records stay.
+- A finished rent can become one return (`TractorActivity.dealId`) for the owner of the machine, and investments (`Investment.dealId`, also split) for the farmer who rented. As with bookings, whether it was paid is only taken over when adding.
 - It depends only on `catalog`, `farmer`, `identity` and `common`. `PageDTO` and `LocalText` are in `common`, shared with `booking`.
 
 ## Booked tractor work

@@ -10,7 +10,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /** How many pieces of an item are free. Only what the owner agreed to takes pieces, requests do not. */
-class ItemCalendar {
+public class ItemCalendar {
 
     static final int DAYS_AHEAD = 120;
     static final int LONGEST_RENT = 90;
@@ -28,7 +28,7 @@ class ItemCalendar {
         this.today = today;
     }
 
-    static LocalDate today() {
+    public static LocalDate today() {
         return LocalDate.now(INDIA);
     }
 

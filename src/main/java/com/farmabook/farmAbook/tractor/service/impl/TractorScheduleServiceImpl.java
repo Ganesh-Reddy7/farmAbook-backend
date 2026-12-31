@@ -16,6 +16,7 @@ import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorScheduleRepository;
+import com.farmabook.farmAbook.tractor.service.MachineRents;
 import com.farmabook.farmAbook.tractor.service.TractorFuelService;
 import com.farmabook.farmAbook.tractor.service.TractorEquipmentService;
 import com.farmabook.farmAbook.tractor.service.TractorScheduleService;
@@ -45,6 +46,7 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
     private final TractorEquipmentService equipmentService;
     private final BookingService bookingService;
     private final TractorActivityRepository activityRepository;
+    private final MachineRents machineRents;
 
     @Override
     public void createSchedule(UUID userId, CreateScheduleRequest request) {
@@ -55,6 +57,10 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
             farmerAccessService.requireOwnFarmer(userId, tractor.getFarmer().getId());
         }
         TractorEquipment equipment = equipmentService.findUsable(userId, request.getEquipmentId());
+        if (request.getScheduleDateTime() != null && machineRents.isAway(userId, request.getTractorId(),
+                request.getEquipmentId(), request.getScheduleDateTime().toLocalDate())) {
+            throw new BusinessRuleException("It is rented out on this day");
+        }
 
         BigDecimal acres = BigDecimal.valueOf(
                 request.getAreaUnit().toAcres(request.getArea().doubleValue())

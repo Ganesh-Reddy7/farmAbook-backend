@@ -14,12 +14,14 @@ import com.farmabook.farmAbook.exchange.enums.DealStatus;
 import com.farmabook.farmAbook.exchange.enums.DealType;
 import com.farmabook.farmAbook.exchange.enums.ExchangeEventType;
 import com.farmabook.farmAbook.exchange.enums.ItemStatus;
+import com.farmabook.farmAbook.exchange.event.DealChangedEvent;
 import com.farmabook.farmAbook.exchange.repository.ExchangeDealRepository;
 import com.farmabook.farmAbook.exchange.repository.ExchangeRatingRepository;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
 import com.farmabook.farmAbook.identity.entity.User;
 import com.farmabook.farmAbook.identity.repository.UserRepository;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +42,7 @@ public class DealService {
     private static final int MOST_REQUESTS = 10;
     private static final String CHANGED = "This deal has changed in the meantime";
     private static final String NOT_FREE = "Not enough pieces are free on these days";
+    private static final String PLANNED = "You planned work with it on these days";
     private static final String NOT_LEFT = "Not enough pieces are left";
 
     private final ExchangeDealRepository dealRepository;
@@ -48,16 +51,20 @@ public class DealService {
     private final ExchangeNotices notices;
     private final FarmerAccessService farmerAccessService;
     private final UserRepository userRepository;
+    private final List<ItemPlans> plans;
+    private final ApplicationEventPublisher events;
 
     public DealService(ExchangeDealRepository dealRepository, ExchangeRatingRepository ratingRepository,
                        ItemLock itemLock, ExchangeNotices notices, FarmerAccessService farmerAccessService,
-                       UserRepository userRepository) {
+                       UserRepository userRepository, List<ItemPlans> plans, ApplicationEventPublisher events) {
         this.dealRepository = dealRepository;
         this.ratingRepository = ratingRepository;
         this.itemLock = itemLock;
         this.notices = notices;
         this.farmerAccessService = farmerAccessService;
         this.userRepository = userRepository;
+        this.plans = plans;
+        this.events = events;
     }
 
     /** Answers with the id of the new deal. */
@@ -120,6 +127,10 @@ public class DealService {
         // The job that closes old requests runs only every few minutes
         if (deal.getAnswerBy().isBefore(ItemCalendar.now())) throw new BusinessRuleException(CHANGED);
         requireFree(deal);
+        if (deal.isRent() && plans.stream()
+                .anyMatch(p -> p.isNeeded(deal.getItem().getId(), deal.getFromDay(), deal.getToDay()))) {
+            throw new BusinessRuleException(PLANNED);
+        }
         deal.setStatus(DealStatus.ACCEPTED);
         deal.setAcceptedAt(ItemCalendar.now());
         notices.toTaker(ExchangeEventType.ACCEPTED, deal);
@@ -169,7 +180,9 @@ public class DealService {
         deal.setFinalAmount(dto.amount());
         if (dto.paid()) deal.setPaidAt(LocalDateTime.now());
         deal.setStatus(DealStatus.COMPLETED);
-        notices.toTaker(deal.isRent() ? ExchangeEventType.RETURNED : ExchangeEventType.SOLD, deal);
+        ExchangeEventType end = deal.isRent() ? ExchangeEventType.RETURNED : ExchangeEventType.SOLD;
+        notices.toTaker(end, deal);
+        events.publishEvent(new DealChangedEvent(deal, end));
         if (deal.isRent()) return;
         ExchangeItem item = deal.getItem();
         item.setQuantity(item.getQuantity() - deal.getQuantity());
@@ -184,6 +197,7 @@ public class DealService {
         if (deal.getPaidAt() != null) throw new BusinessRuleException(CHANGED);
         deal.setPaidAt(LocalDateTime.now());
         notices.toTaker(ExchangeEventType.PAID, deal);
+        events.publishEvent(new DealChangedEvent(deal, ExchangeEventType.PAID));
     }
 
     @Transactional

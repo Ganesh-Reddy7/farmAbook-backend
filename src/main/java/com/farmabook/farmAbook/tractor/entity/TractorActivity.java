@@ -80,6 +80,10 @@ public class TractorActivity {
     @Column(name = "booking_id")
     private UUID bookingId;
 
+    /** The rent in Rent & Buy this return comes from, if any. */
+    @Column(name = "deal_id")
+    private UUID dealId;
+
 
     public TractorActivity() {}
 

@@ -17,6 +17,7 @@ import com.farmabook.farmAbook.cultivation.entity.Worker;
 import com.farmabook.farmAbook.cultivation.repository.InvestmentRepository;
 import com.farmabook.farmAbook.cultivation.repository.ParcelCropCycleRepository;
 import com.farmabook.farmAbook.cultivation.repository.WorkerRepository;
+import com.farmabook.farmAbook.exchange.service.DealQueryService;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.legacy.entity.ReturnEntry;
@@ -43,6 +44,7 @@ public class InvestmentService {
     @Autowired private CropCycleTotalsService cropCycleTotalsService;
     @Autowired private CropNameService cropNameService;
     @Autowired private BookingQueryService bookingQueryService;
+    @Autowired private DealQueryService dealQueryService;
 
     // ---- Create investment without workers ----
     @Transactional
@@ -50,9 +52,11 @@ public class InvestmentService {
         Farmer farmer = getOwnedFarmer(userId);
         ParcelCropCycle cycle = getOwnedCycle(farmer, dto.getCycleId());
         if (dto.getBookingId() != null) requireNewCost(userId, dto.getBookingId());
+        if (dto.getDealId() != null) requireNewRent(userId, dto.getDealId());
 
         Investment investment = new Investment();
         investment.setBookingId(dto.getBookingId());
+        investment.setDealId(dto.getDealId());
         investment.setAmount(amount);
         investment.setRemainingAmount(dto.isPaid() ? 0.0 : amount);
         investment.setDescription(dto.getDescription());
@@ -76,6 +80,7 @@ public class InvestmentService {
             throw new BusinessRuleException("Each crop can be chosen only once");
         }
         if (dto.bookingId() != null) requireNewCost(userId, dto.bookingId());
+        if (dto.dealId() != null) requireNewRent(userId, dto.dealId());
 
         List<InvestmentDTO> created = new ArrayList<>();
         for (InvestmentSplitRequestDTO.Share share : dto.shares()) {
@@ -84,6 +89,7 @@ public class InvestmentService {
 
             Investment investment = new Investment();
             investment.setBookingId(dto.bookingId());
+            investment.setDealId(dto.dealId());
             investment.setAmount(amount);
             investment.setRemainingAmount(dto.paid() ? 0.0 : amount);
             investment.setDescription(dto.description());
@@ -160,6 +166,13 @@ public class InvestmentService {
     @Transactional(readOnly = true)
     public List<InvestmentDTO> getInvestmentsOfBooking(UUID userId, UUID bookingId) {
         return investmentRepository.findByBookingIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(bookingId, userId)
+                .stream().map(this::mapToDTO).toList();
+    }
+
+    // ---- The same for a rent paid in Rent & Buy ----
+    @Transactional(readOnly = true)
+    public List<InvestmentDTO> getInvestmentsOfDeal(UUID userId, UUID dealId) {
+        return investmentRepository.findByDealIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(dealId, userId)
                 .stream().map(this::mapToDTO).toList();
     }
 
@@ -270,6 +283,16 @@ public class InvestmentService {
         }
     }
 
+    /** A rent counts once, and only when the thing was given back. */
+    private void requireNewRent(UUID userId, UUID dealId) {
+        if (!dealQueryService.isRentDoneFor(userId, dealId)) {
+            throw new BusinessRuleException("This rent is not finished yet");
+        }
+        if (!investmentRepository.findByDealIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(dealId, userId).isEmpty()) {
+            throw new BusinessRuleException("This rent is already in your investments");
+        }
+    }
+
     private Farmer getOwnedFarmer(UUID userId) {
         return farmerRepository.findByUser_UserId(userId)
                 .orElseThrow(() -> new RuntimeException("Farmer profile not found for user " + userId));
@@ -311,6 +334,7 @@ public class InvestmentService {
         dto.setRemainingAmount(inv.getRemainingAmount());
         dto.setDescription(inv.getDescription());
         dto.setBookingId(inv.getBookingId());
+        dto.setDealId(inv.getDealId());
         dto.setDate(inv.getDate() != null ? inv.getDate().toString() : null);
 
         ParcelCropCycle cycle = inv.getCropCycle();
