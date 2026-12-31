@@ -31,7 +31,7 @@ public interface InvestmentRepository extends JpaRepository<Investment, Long> {
 
     Optional<Investment> findByInvestmentId(UUID investmentId);
 
-    Optional<Investment> findByBookingIdAndFarmer_User_UserIdAndIsActiveTrue(UUID bookingId, UUID userId);
+    List<Investment> findByBookingIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(UUID bookingId, UUID userId);
 
     List<Investment> findByCropCycle_CycleIdAndIsActiveTrue(UUID cycleId);
 

@@ -109,10 +109,13 @@ public class BookingQueryService {
         return bookingRepository.findById(bookingId).filter(b -> b.getPaidAt() != null).isPresent();
     }
 
-    /** Whether the work this farmer booked is done. For modules that keep its cost. */
-    @Transactional(readOnly = true)
+    /**
+     * Whether the work this farmer booked is done. For modules that keep its cost: the booking stays locked until the
+     * end of the transaction, so that the cost cannot be added twice at the same time.
+     */
+    @Transactional
     public boolean isDoneFor(UUID farmerId, UUID bookingId) {
-        ServiceBooking booking = bookingRepository.findById(bookingId).filter(b -> b.getFarmerId().equals(farmerId))
+        ServiceBooking booking = bookingRepository.lock(bookingId).filter(b -> b.getFarmerId().equals(farmerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
         return booking.getStatus() == BookingStatus.COMPLETED;
     }

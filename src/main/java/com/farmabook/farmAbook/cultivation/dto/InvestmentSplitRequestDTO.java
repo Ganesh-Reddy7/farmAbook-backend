@@ -1,0 +1,26 @@
+package com.farmabook.farmAbook.cultivation.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/** One cost for several crops. {@code bookingId} is the finished service booking it is the cost of, optional. */
+public record InvestmentSplitRequestDTO(
+        @Size(max = 255) String description,
+        @NotNull(message = "Date is required") LocalDate date,
+        boolean paid,
+        UUID bookingId,
+        @NotNull @Size(min = 2, max = 20, message = "Choose 2 to 20 crops") List<@Valid @NotNull Share> shares) {
+
+    public record Share(
+            @NotNull(message = "Crop cycle is required") UUID cycleId,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal amount) {
+    }
+}

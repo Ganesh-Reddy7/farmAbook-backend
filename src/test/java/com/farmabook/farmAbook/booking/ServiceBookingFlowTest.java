@@ -120,7 +120,7 @@ class ServiceBookingFlowTest {
     @Test
     void theCostOfFinishedWorkIsInvestedOnce() throws Exception {
         String id = book(approved(1, 30), DAY, "06:00", "5").asText();
-        String cycle = sownCrop().toString();
+        String cycle = sownCrop(Season.RABI).toString();
         String add = "/api/investments?amount=2300";
         String ofBooking = "/api/investments/of-booking/" + id;
         Map<String, Object> cost = Map.of("cycleId", cycle, "bookingId", id, "description", "Pesticide spraying",
@@ -129,19 +129,19 @@ class ServiceBookingFlowTest {
         refused(409, farmer, "POST", add, cost);
         toDay(id, TODAY);
         ok(provider, "POST", "/bookings/" + id + "/complete", Map.of("quantity", 6, "amount", 2300, "paid", true));
-        assertThat(ok(farmer, "GET", ofBooking, null).isNull()).isTrue();
+        assertThat(ok(farmer, "GET", ofBooking, null)).isEmpty();
 
         String investment = ok(farmer, "POST", add, cost).at("/investmentId").asText();
-        JsonNode found = ok(farmer, "GET", ofBooking, null);
+        JsonNode found = ok(farmer, "GET", ofBooking, null).get(0);
         assertThat(found.at("/investmentId").asText()).isEqualTo(investment);
         assertThat(found.at("/bookingId").asText()).isEqualTo(id);
         assertThat(found.at("/amount").asDouble()).isEqualTo(2300);
         assertThat(found.at("/remainingAmount").asDouble()).isZero();
-        assertThat(ok(provider, "GET", ofBooking, null).isNull()).as("only for the farmer").isTrue();
+        assertThat(ok(provider, "GET", ofBooking, null)).as("only for the farmer").isEmpty();
         refused(409, farmer, "POST", add, cost);
 
         ok(farmer, "DELETE", "/api/investments/" + investment, null);
-        assertThat(ok(farmer, "GET", ofBooking, null).isNull()).isTrue();
+        assertThat(ok(farmer, "GET", ofBooking, null)).isEmpty();
         ok(farmer, "POST", add, cost);
 
         Map<String, Object> unknown = new HashMap<>(cost);
@@ -149,7 +149,46 @@ class ServiceBookingFlowTest {
         refused(404, farmer, "POST", add, unknown);
     }
 
-    private UUID sownCrop() {
+    @Test
+    void oneCostIsSplitOverSeveralCrops() throws Exception {
+        String id = book(approved(1, 30), DAY, "06:00", "5").asText();
+        String first = sownCrop(Season.RABI).toString();
+        String second = sownCrop(Season.KHARIF).toString();
+        String add = "/api/investments/split";
+        Map<String, Object> cost = new HashMap<>(Map.of("description", "Pesticide spraying", "date", TODAY.toString(),
+                "paid", false, "bookingId", id, "shares", List.of(
+                        Map.of("cycleId", first, "amount", 1500.5), Map.of("cycleId", second, "amount", 800))));
+        ok(provider, "POST", "/bookings/" + id + "/accept", null);
+        refused(409, farmer, "POST", add, cost);
+        toDay(id, TODAY);
+        ok(provider, "POST", "/bookings/" + id + "/complete", Map.of("quantity", 6, "amount", 2300.5, "paid", false));
+
+        assertThat(ok(farmer, "POST", add, cost)).hasSize(2);
+        JsonNode found = ok(farmer, "GET", "/api/investments/of-booking/" + id, null);
+        assertThat(found).extracting(i -> i.at("/cycleId").asText()).containsExactly(first, second);
+        assertThat(found).extracting(i -> i.at("/amount").asDouble()).containsExactly(1500.5, 800.0);
+        assertThat(found).extracting(i -> i.at("/remainingAmount").asDouble()).containsExactly(1500.5, 800.0);
+        refused(409, farmer, "POST", add, cost);
+        refused(409, farmer, "POST", "/api/investments?amount=5", Map.of("cycleId", first, "bookingId", id));
+
+        // Also without a booking, as often as needed
+        cost.remove("bookingId");
+        ok(farmer, "POST", add, cost);
+        ok(farmer, "POST", add, cost);
+        db.flush();
+        db.clear();
+        assertThat(db.createQuery("select totalInvestment from ParcelCropCycle where cycleId = :id", java.math.BigDecimal.class)
+                .setParameter("id", UUID.fromString(first)).getSingleResult()).isEqualByComparingTo("4501.5");
+
+        cost.put("shares", List.of(Map.of("cycleId", first, "amount", 5), Map.of("cycleId", first, "amount", 5)));
+        refused(409, farmer, "POST", add, cost);
+        cost.put("shares", List.of(Map.of("cycleId", first, "amount", 5)));
+        refused(400, farmer, "POST", add, cost);
+        cost.put("shares", List.of(Map.of("cycleId", first, "amount", 5), Map.of("cycleId", second, "amount", 0)));
+        refused(400, farmer, "POST", add, cost);
+    }
+
+    private UUID sownCrop(Season season) {
         Parcel parcel = new Parcel();
         parcel.setFarmer(db.createQuery("from Farmer where user.userId = :id", Farmer.class)
                 .setParameter("id", farmer).getSingleResult());
@@ -158,7 +197,7 @@ class ServiceBookingFlowTest {
         cycle.setParcel(parcel);
         cycle.setCrop(db.createQuery("from CropMetaData", CropMetaData.class).setMaxResults(1).getSingleResult());
         cycle.setYear(FinancialYear.of(TODAY).startYear());
-        cycle.setSeason(Season.RABI);
+        cycle.setSeason(season);
         db.persist(cycle);
         db.flush();
         return cycle.getCycleId();

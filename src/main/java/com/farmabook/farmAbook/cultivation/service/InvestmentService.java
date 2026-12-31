@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.cultivation.service;
 
+import com.farmabook.farmAbook.cultivation.dto.InvestmentSplitRequestDTO;
 import com.farmabook.farmAbook.common.exception.BusinessRuleException;
 import com.farmabook.farmAbook.booking.service.BookingQueryService;
 import com.farmabook.farmAbook.catalog.crop.service.CropNameService;
@@ -67,6 +68,34 @@ public class InvestmentService {
         return mapToDTO(saved);
     }
 
+    // ---- One cost for several crops becomes one investment per crop ----
+    @Transactional
+    public List<InvestmentDTO> createSplitInvestment(UUID userId, InvestmentSplitRequestDTO dto) {
+        Farmer farmer = getOwnedFarmer(userId);
+        if (dto.shares().stream().map(InvestmentSplitRequestDTO.Share::cycleId).distinct().count() < dto.shares().size()) {
+            throw new BusinessRuleException("Each crop can be chosen only once");
+        }
+        if (dto.bookingId() != null) requireNewCost(userId, dto.bookingId());
+
+        List<InvestmentDTO> created = new ArrayList<>();
+        for (InvestmentSplitRequestDTO.Share share : dto.shares()) {
+            ParcelCropCycle cycle = getOwnedCycle(farmer, share.cycleId());
+            double amount = share.amount().doubleValue();
+
+            Investment investment = new Investment();
+            investment.setBookingId(dto.bookingId());
+            investment.setAmount(amount);
+            investment.setRemainingAmount(dto.paid() ? 0.0 : amount);
+            investment.setDescription(dto.description());
+            investment.setDate(dto.date());
+            investment.setFarmer(farmer);
+            investment.setCropCycle(cycle);
+            created.add(mapToDTO(investmentRepository.save(investment)));
+            cropCycleTotalsService.recalculate(cycle);
+        }
+        return created;
+    }
+
     // ---- Create investment with workers — amount is derived from the sum of worker wages ----
     @Transactional
     public InvestmentDTO createInvestmentWithWorkers(UUID userId, InvestmentWithWorkersRequestDTO dto) {
@@ -127,11 +156,11 @@ public class InvestmentService {
         return mapToDTO(inv);
     }
 
-    // ---- The investment with the cost of a booked service, null when it was not added ----
+    // ---- The cost of a booked service: one investment per crop, none when it was not added ----
     @Transactional(readOnly = true)
-    public InvestmentDTO getInvestmentOfBooking(UUID userId, UUID bookingId) {
-        return investmentRepository.findByBookingIdAndFarmer_User_UserIdAndIsActiveTrue(bookingId, userId)
-                .map(this::mapToDTO).orElse(null);
+    public List<InvestmentDTO> getInvestmentsOfBooking(UUID userId, UUID bookingId) {
+        return investmentRepository.findByBookingIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(bookingId, userId)
+                .stream().map(this::mapToDTO).toList();
     }
 
     // ---- Soft-delete ----
@@ -236,7 +265,7 @@ public class InvestmentService {
         if (!bookingQueryService.isDoneFor(userId, bookingId)) {
             throw new BusinessRuleException("This work is not finished yet");
         }
-        if (investmentRepository.findByBookingIdAndFarmer_User_UserIdAndIsActiveTrue(bookingId, userId).isPresent()) {
+        if (!investmentRepository.findByBookingIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(bookingId, userId).isEmpty()) {
             throw new BusinessRuleException("This booking is already in your investments");
         }
     }

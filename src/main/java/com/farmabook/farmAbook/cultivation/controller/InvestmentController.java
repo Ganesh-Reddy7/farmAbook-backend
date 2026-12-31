@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.cultivation.controller;
 
+import com.farmabook.farmAbook.cultivation.dto.InvestmentSplitRequestDTO;
 import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.cultivation.dto.InvestmentCreateRequestDTO;
@@ -37,6 +38,15 @@ public class InvestmentController {
         return ApiResponseUtil.success(HttpStatus.CREATED, "Investment created successfully", created);
     }
 
+    /** One cost for several crops: creates one investment per crop. */
+    @PostMapping("/split")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> createSplitInvestment(
+            @AuthenticationPrincipal UUID userId,
+            @Valid @RequestBody InvestmentSplitRequestDTO dto) {
+        return ApiResponseUtil.success(HttpStatus.CREATED, "Investments created successfully",
+                investmentService.createSplitInvestment(userId, dto));
+    }
+
     @PostMapping("/create-with-workers")
     public ResponseEntity<ApiResponse<InvestmentDTO>> createInvestmentWithWorkers(
             @AuthenticationPrincipal UUID userId,
@@ -61,13 +71,13 @@ public class InvestmentController {
                 investmentService.getInvestmentById(userId, investmentId));
     }
 
-    /** Of a booked service. The response is null when its cost was not added yet. */
+    /** Of a booked service, one per crop. Empty when its cost was not added yet. */
     @GetMapping("/of-booking/{bookingId}")
-    public ResponseEntity<ApiResponse<InvestmentDTO>> getInvestmentOfBooking(
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsOfBooking(
             @AuthenticationPrincipal UUID userId,
             @PathVariable UUID bookingId) {
-        return ApiResponseUtil.success(HttpStatus.OK, "Investment fetched successfully",
-                investmentService.getInvestmentOfBooking(userId, bookingId));
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsOfBooking(userId, bookingId));
     }
 
     @DeleteMapping("/{investmentId}")
