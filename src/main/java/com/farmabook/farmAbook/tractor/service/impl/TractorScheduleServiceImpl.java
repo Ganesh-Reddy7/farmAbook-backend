@@ -1,8 +1,9 @@
 package com.farmabook.farmAbook.tractor.service.impl;
 
-import java.time.Duration;
+import com.farmabook.farmAbook.booking.service.BookingService;
 import com.farmabook.farmAbook.common.exception.BusinessRuleException;
 import com.farmabook.farmAbook.farmer.service.FarmerAccessService;
+import com.farmabook.farmAbook.tractor.dto.BookingJobDTO;
 import com.farmabook.farmAbook.tractor.dto.CreateScheduleRequest;
 import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
 import com.farmabook.farmAbook.tractor.entity.Tractor;
@@ -11,6 +12,7 @@ import com.farmabook.farmAbook.tractor.entity.TractorEquipment;
 import com.farmabook.farmAbook.tractor.entity.TractorSchedule;
 import com.farmabook.farmAbook.tractor.enums.ClientType;
 import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
+import com.farmabook.farmAbook.tractor.repository.TractorActivityRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorClientRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorRepository;
 import com.farmabook.farmAbook.tractor.repository.TractorScheduleRepository;
@@ -41,6 +43,8 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
     private final TractorFuelService fuelService;
     private final FarmerAccessService farmerAccessService;
     private final TractorEquipmentService equipmentService;
+    private final BookingService bookingService;
+    private final TractorActivityRepository activityRepository;
 
     @Override
     public void createSchedule(UUID userId, CreateScheduleRequest request) {
@@ -125,6 +129,14 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    public BookingJobDTO getJobOfBooking(UUID userId, UUID bookingId) {
+        Long farmerId = farmerAccessService.requireFarmer(userId).getId();
+        return repository.findByBookingId(bookingId).filter(job -> job.getFarmerId().equals(farmerId))
+                .map(job -> new BookingJobDTO(mapToResponse(job), activityRepository.findByBookingId(bookingId).isPresent()))
+                .orElse(null);
+    }
+
     @Transactional
     public TractorScheduleResponse updateScheduleStatus(UUID userId, Long scheduleId, TractorScheduleStatus status) {
 
@@ -133,22 +145,24 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
 
         TractorScheduleStatus current = schedule.getStatus();
         // The same button pressed twice, or on two phones
-        if (status == current && isOpen(current)) return mapToResponse(schedule);
+        if (status == current && current.isOpen()) return mapToResponse(schedule);
         if (!isAllowed(current, status)) throw new BusinessRuleException("This job has already moved on. Please refresh");
 
-        LocalDateTime now = LocalDateTime.now();
-        Long worked = elapsedSeconds(schedule);
-        schedule.setWorkedSeconds(worked == null ? 0 : worked);
-        schedule.setClockStartedAt(status == TractorScheduleStatus.IN_PROGRESS ? now : null);
-        schedule.setStatus(status);
-        schedule.setUpdatedAt(now);
+        if (schedule.getBookingId() != null) {
+            if (!status.isOpen()) {
+                // The farmer who booked has to know the reason, or what was done
+                throw new BusinessRuleException("This job belongs to a booking. Please use the booking");
+            }
+            // BookingJobs then starts the job too
+            if (current == TractorScheduleStatus.PENDING) {
+                bookingService.start(userId, schedule.getBookingId());
+                return mapToResponse(schedule);
+            }
+        }
+        schedule.moveTo(status, LocalDateTime.now());
         TractorSchedule saved = repository.save(schedule);
 
         return mapToResponse(saved);
-    }
-
-    private static boolean isOpen(TractorScheduleStatus status) {
-        return status == TractorScheduleStatus.IN_PROGRESS || status == TractorScheduleStatus.PAUSED;
     }
 
     private static boolean isAllowed(TractorScheduleStatus current, TractorScheduleStatus next) {
@@ -188,7 +202,8 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
                 .expectedJobCost(s.getExpectedJobCost())
                 .expectedFuelLitres(s.getExpectedFuelLitres())
                 .expectedFuelCost(costOf(s.getExpectedFuelLitres(), dieselPrice))
-                .elapsedSeconds(elapsedSeconds(s));
+                .elapsedSeconds(s.elapsedSeconds(LocalDateTime.now()))
+                .bookingId(s.getBookingId());
         TractorEquipment equipment = s.getEquipment();
         if (equipment != null) {
             response.equipmentId(equipment.getId())
@@ -196,14 +211,5 @@ public class TractorScheduleServiceImpl implements TractorScheduleService {
                     .equipmentName(equipment.getName());
         }
         return response.build();
-    }
-
-    private Long elapsedSeconds(TractorSchedule s) {
-        if (!isOpen(s.getStatus())) return null;
-        if (s.getStatus() == TractorScheduleStatus.PAUSED) return s.getWorkedSeconds();
-        // Jobs started before pausing was possible have no clock. They were last updated when they started
-        LocalDateTime started = s.getClockStartedAt() != null ? s.getClockStartedAt() : s.getUpdatedAt();
-        if (started == null) return null;
-        return s.getWorkedSeconds() + Math.max(Duration.between(started, LocalDateTime.now()).toSeconds(), 0);
     }
 }

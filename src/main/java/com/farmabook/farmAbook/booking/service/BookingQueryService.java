@@ -100,6 +100,12 @@ public class BookingQueryService {
                 admin ? offeringRepository.countByStatus(OfferingStatus.PENDING) : 0);
     }
 
+    /** For modules that keep the same work. */
+    @Transactional(readOnly = true)
+    public boolean isPaid(UUID bookingId) {
+        return bookingRepository.findById(bookingId).filter(b -> b.getPaidAt() != null).isPresent();
+    }
+
     private static BookingDTO toDTO(ServiceBooking b, BookingSide side, boolean rated) {
         ServiceProvider provider = b.getOffering().getProvider();
         boolean contact = BookingStatus.OPEN.contains(b.getStatus()) || b.getStatus() == BookingStatus.COMPLETED;

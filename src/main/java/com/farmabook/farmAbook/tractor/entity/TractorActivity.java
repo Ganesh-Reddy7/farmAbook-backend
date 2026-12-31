@@ -9,6 +9,8 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.UUID;
+
 @Data
 @Entity
 @Table(name = "tractor_activity")
@@ -73,6 +75,10 @@ public class TractorActivity {
     @ManyToOne
     @JoinColumn(name = "client_id")
     private TractorClient client;
+
+    /** The booked service this return comes from, if any. */
+    @Column(name = "booking_id")
+    private UUID bookingId;
 
 
     public TractorActivity() {}

@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface TractorActivityRepository extends JpaRepository<TractorActivity, Long> {
@@ -32,4 +34,6 @@ public interface TractorActivityRepository extends JpaRepository<TractorActivity
             @Param("year") Integer year,
             @Param("month") Integer month
     );
+
+    Optional<TractorActivity> findByBookingId(UUID bookingId);
 }

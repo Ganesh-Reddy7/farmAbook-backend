@@ -57,7 +57,7 @@ class TractorYearAndPaymentTest {
     @BeforeEach
     void setUp() {
         tractorService = new TractorService(tractors, expenses, activities, access);
-        activityService = new TractorActivityService(activities, tractors, access, clients, equipment, fuel);
+        activityService = new TractorActivityService(activities, tractors, access, clients, equipment, fuel, org.mockito.Mockito.mock(BookingJobs.class));
         expenseService = new TractorExpenseService(expenses, tractors, access, equipment);
         farmer.setId(1L);
         tractor.setId(10L);

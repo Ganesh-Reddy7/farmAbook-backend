@@ -44,6 +44,7 @@ public class TractorActivityService {
     private final TractorClientRepository clientRepository;
     private final TractorEquipmentService equipmentService;
     private final TractorFuelService fuelService;
+    private final BookingJobs bookingJobs;
 
     public TractorActivityService(
             TractorActivityRepository activityRepository,
@@ -51,7 +52,8 @@ public class TractorActivityService {
             FarmerAccessService farmerAccessService,
             TractorClientRepository clientRepository,
             TractorEquipmentService equipmentService,
-            TractorFuelService fuelService
+            TractorFuelService fuelService,
+            BookingJobs bookingJobs
     ) {
         this.activityRepository = activityRepository;
         this.tractorRepository = tractorRepository;
@@ -59,6 +61,7 @@ public class TractorActivityService {
         this.clientRepository = clientRepository;
         this.equipmentService = equipmentService;
         this.fuelService = fuelService;
+        this.bookingJobs = bookingJobs;
     }
 
     private Tractor getOwnedTractor(UUID userId, Long id) {
@@ -115,16 +118,8 @@ public class TractorActivityService {
         double paid = dto.getAmountPaid() != null ? dto.getAmountPaid() : 0.0;
         activity.setAmountPaid(paid);
 
-        double remaining = Math.max(activity.getAmountEarned() - paid, 0.0);
-        activity.setAmountRemaining(remaining);
-
-        if (paid == 0) {
-            activity.setPaymentStatus(PaymentStatus.PENDING);
-        } else if (remaining > 0) {
-            activity.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
-        } else {
-            activity.setPaymentStatus(PaymentStatus.PAID);
-        }
+        bookingJobs.link(activity, dto.getBookingId());
+        activity.recalculateAmounts();
 
         return activityRepository.save(activity);
     }
@@ -384,6 +379,7 @@ public class TractorActivityService {
         dto.setNotes(activity.getNotes());
         dto.setFuelLitres(activity.getFuelLitres());
         dto.setFuelCost(activity.getFuelCost());
+        dto.setBookingId(activity.getBookingId());
         return dto;
     }
 }

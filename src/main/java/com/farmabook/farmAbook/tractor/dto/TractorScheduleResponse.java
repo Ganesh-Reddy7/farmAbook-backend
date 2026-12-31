@@ -39,4 +39,7 @@ public class TractorScheduleResponse {
     /** Seconds worked so far, without breaks; only set while the job is IN_PROGRESS or PAUSED. */
     private Long elapsedSeconds;
 
+    /** Set when the job comes from a booked service. It is then finished and cancelled there. */
+    private UUID bookingId;
+
 }

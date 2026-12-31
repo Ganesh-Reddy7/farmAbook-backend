@@ -54,6 +54,7 @@ public class BookingService {
 
     private final ServiceBookingRepository bookingRepository;
     private final OfferingLock offeringLock;
+    private final ProviderCalendars calendars;
     private final ServiceRatingRepository ratingRepository;
     private final ServiceCatalog catalog;
     private final ServiceNotices notices;
@@ -61,10 +62,12 @@ public class BookingService {
     private final FarmerAccessService farmerAccessService;
 
     public BookingService(ServiceBookingRepository bookingRepository, OfferingLock offeringLock,
+                          ProviderCalendars calendars,
                           ServiceRatingRepository ratingRepository, ServiceCatalog catalog,
                           ServiceNotices notices, PincodeService pincodeService, FarmerAccessService farmerAccessService) {
         this.bookingRepository = bookingRepository;
         this.offeringLock = offeringLock;
+        this.calendars = calendars;
         this.ratingRepository = ratingRepository;
         this.catalog = catalog;
         this.notices = notices;
@@ -227,11 +230,11 @@ public class BookingService {
     /** Takes a free time for the booking. The offering must be locked. */
     private void takeTime(ServiceBooking booking, LocalDate day, LocalTime start) {
         ServiceOffering offering = booking.getOffering();
-        LocalDate today = SlotCalendar.today();
-        List<ServiceBooking> others = bookingRepository.findByOffering_IdInAndStatusInAndDayBetween(
-                        List.of(offering.getId()), BookingStatus.OPEN, today, today.plusDays(SlotCalendar.DAYS_AHEAD))
-                .stream().filter(other -> !other.getId().equals(booking.getId())).toList();
-        DaySlotsDTO.Slot slot = new SlotCalendar(offering, others, SlotCalendar.now()).findFree(day, start)
+        List<ServiceBooking> others = calendars.bookings(List.of(offering)).stream()
+                .filter(other -> !other.getId().equals(booking.getId())).toList();
+        OtherWork.Machines machines = calendars.machines(List.of(offering))
+                .getOrDefault(offering.getId(), OtherWork.Machines.NONE);
+        DaySlotsDTO.Slot slot = new SlotCalendar(offering, others, machines, SlotCalendar.now()).findFree(day, start)
                 .orElseThrow(() -> new BusinessRuleException(TAKEN));
         boolean twice = others.stream().anyMatch(other -> other.getFarmerId().equals(booking.getFarmerId())
                 && other.getDay().equals(day)

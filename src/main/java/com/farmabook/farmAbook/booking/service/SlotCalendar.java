@@ -14,7 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/** Works out which times of an offering are free: its weekly times without days off, less what is booked. */
+/** Works out which times of an offering are free: its weekly times without days off, less what is booked or needed for other work. */
 final class SlotCalendar {
 
     static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
@@ -27,12 +27,14 @@ final class SlotCalendar {
 
     private final ServiceOffering offering;
     private final List<ServiceBooking> bookings;
+    private final OtherWork.Machines machines;
     private final LocalDateTime now;
 
     /** @param bookings the open ones of this offering */
-    SlotCalendar(ServiceOffering offering, List<ServiceBooking> bookings, LocalDateTime now) {
+    SlotCalendar(ServiceOffering offering, List<ServiceBooking> bookings, OtherWork.Machines machines, LocalDateTime now) {
         this.offering = offering;
         this.bookings = bookings;
+        this.machines = machines;
         this.now = now;
     }
 
@@ -77,7 +79,8 @@ final class SlotCalendar {
                 .filter(slot -> day.atTime(slot.startTime()).isAfter(now.plusHours(HOURS_BEFORE)))
                 .sorted(Comparator.comparing(WeeklySlot::startTime))
                 .map(slot -> new DaySlotsDTO.Slot(slot.startTime(), slot.endTime(),
-                        Math.max(0, offering.getMachines() - taken(day, slot))))
+                        Math.max(0, offering.getMachines() - taken(day, slot) - machines.missing(
+                                offering.getMachines(), day.atTime(slot.startTime()), day.atTime(slot.endTime())))))
                 .toList();
     }
 

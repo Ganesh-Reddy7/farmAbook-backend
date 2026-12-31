@@ -65,6 +65,9 @@ public class Tractor {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
+    /** Not in repair and not given away. */
+    public boolean isActive() { return status == null || status.equalsIgnoreCase("Active"); }
+
     public LocalDate getPurchaseDate() { return purchaseDate; }
     public void setPurchaseDate(LocalDate purchaseDate) { this.purchaseDate = purchaseDate; }
 

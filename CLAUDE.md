@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `ServiceBookingFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `ServiceBookingFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -98,6 +98,14 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `BookingExpiryJob` closes requests without an answer (24 hours, at the latest when the time begins), accepted work not finished after 7 days, and bookings of closed accounts.
 - Farmers pay the provider directly. Agrivo keeps only the amount and whether it was paid.
 - `service_events` is the history of a booking and the notices in one.
+
+## Booked tractor work
+
+- The service `TRACTOR` is connected to the `tractor` module. Only `tractor` depends on `booking`: it listens to `BookingChangedEvent` and tells through `OtherWork` when its machines are busy.
+- The end of a work code after `TRACTOR_` is an `EquipmentType` (`TRACTOR_ROTAVATOR`). A new work needs both.
+- An accepted booking becomes one `TractorSchedule` with `booking_id` (`BookingJobs`), if the provider has a tractor. The booking decides: starting the job starts the booking, but finishing and cancelling is refused in the tractor module and done in the booking.
+- A booking can have one return (`TractorActivity.bookingId`). It takes over whether the booking was paid; later payments in one do not change the other.
+- Planned jobs take a tractor from the free times: 1 hour per acre, at least 1 and at most 12 (`TractorTimes`). Equipment is not counted.
 
 ## Tractor equipment
 

@@ -4,6 +4,7 @@ import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.exception.BusinessRuleException;
 import com.farmabook.farmAbook.common.exception.ResourceNotFoundException;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
+import com.farmabook.farmAbook.tractor.dto.BookingJobDTO;
 import com.farmabook.farmAbook.tractor.dto.CreateScheduleRequest;
 import com.farmabook.farmAbook.tractor.dto.TractorScheduleResponse;
 import com.farmabook.farmAbook.tractor.enums.TractorScheduleStatus;
@@ -73,6 +74,13 @@ public class TractorScheduleController {
                 "Schedules fetched successfully",
                 data
         );
+    }
+
+    /** The job of a booked service, empty without one. */
+    @GetMapping("/booking/{bookingId}")
+    public ResponseEntity<ApiResponse<BookingJobDTO>> getByBooking(
+            @AuthenticationPrincipal UUID userId, @PathVariable UUID bookingId) {
+        return ApiResponseUtil.success("Job fetched successfully", service.getJobOfBooking(userId, bookingId));
     }
 
     @PatchMapping("/{scheduleId}/updateStatus")

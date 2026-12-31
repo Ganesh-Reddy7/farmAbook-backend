@@ -6,14 +6,11 @@ import com.farmabook.farmAbook.booking.dto.PageDTO;
 import com.farmabook.farmAbook.booking.dto.ProviderCardDTO;
 import com.farmabook.farmAbook.booking.dto.ReviewDTO;
 import com.farmabook.farmAbook.booking.dto.WorkPriceDTO;
-import com.farmabook.farmAbook.booking.entity.ServiceBooking;
 import com.farmabook.farmAbook.booking.entity.ServiceOffering;
 import com.farmabook.farmAbook.booking.entity.ServiceProvider;
 import com.farmabook.farmAbook.booking.entity.ServiceWork;
-import com.farmabook.farmAbook.booking.enums.BookingStatus;
 import com.farmabook.farmAbook.booking.enums.OfferingStatus;
 import com.farmabook.farmAbook.booking.enums.ProviderSort;
-import com.farmabook.farmAbook.booking.repository.ServiceBookingRepository;
 import com.farmabook.farmAbook.booking.repository.ServiceOfferingRepository;
 import com.farmabook.farmAbook.booking.repository.ServiceRatingRepository;
 import com.farmabook.farmAbook.catalog.location.entity.Pincode;
@@ -24,15 +21,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /** Finds who comes to a PIN code, and when they have time. */
 @Service
@@ -41,15 +35,15 @@ public class ServiceSearch {
     private static final int PAGE = 20;
 
     private final ServiceOfferingRepository offeringRepository;
-    private final ServiceBookingRepository bookingRepository;
+    private final ProviderCalendars calendars;
     private final ServiceRatingRepository ratingRepository;
     private final ServiceCatalog catalog;
     private final PincodeService pincodeService;
 
-    public ServiceSearch(ServiceOfferingRepository offeringRepository, ServiceBookingRepository bookingRepository,
+    public ServiceSearch(ServiceOfferingRepository offeringRepository, ProviderCalendars calendars,
                          ServiceRatingRepository ratingRepository, ServiceCatalog catalog, PincodeService pincodeService) {
         this.offeringRepository = offeringRepository;
-        this.bookingRepository = bookingRepository;
+        this.calendars = calendars;
         this.ratingRepository = ratingRepository;
         this.catalog = catalog;
         this.pincodeService = pincodeService;
@@ -67,13 +61,13 @@ public class ServiceSearch {
         Map<UUID, Double> distances = new HashMap<>();
         offeringRepository.findNearby(type, work, pincode).forEach(n -> distances.put(n.getId(), n.getDistance()));
         List<ServiceOffering> offerings = offeringRepository.findByIdIn(List.copyOf(distances.keySet()));
-        Map<UUID, SlotCalendar> calendars = calendars(offerings);
+        Map<UUID, SlotCalendar> calendarByOffering = calendars.of(offerings);
         Map<String, ServiceWork> works = catalog.works();
         LocalDate today = SlotCalendar.today();
 
         List<ProviderCardDTO> cards = new ArrayList<>();
         for (ServiceOffering offering : offerings) {
-            SlotCalendar calendar = calendars.get(offering.getId());
+            SlotCalendar calendar = calendarByOffering.get(offering.getId());
             if (day != null && calendar.nextFree(day, 1).isEmpty()) continue;
             WorkPriceDTO price = ServiceCatalog.pricesOf(offering, works).stream()
                     .filter(p -> work == null || p.workCode().equals(work))
@@ -123,20 +117,7 @@ public class ServiceSearch {
     public List<DaySlotsDTO> getSlots(UUID userId, UUID offeringId) {
         ServiceOffering offering = requireVisible(userId, offeringId);
         if (!offering.isBookable()) return List.of();
-        return calendars(List.of(offering)).get(offeringId).days(SlotCalendar.today(), SlotCalendar.DAYS_AHEAD + 1);
-    }
-
-    /** The calendar with everything booked from today on. */
-    Map<UUID, SlotCalendar> calendars(Collection<ServiceOffering> offerings) {
-        if (offerings.isEmpty()) return Map.of();
-        LocalDateTime now = SlotCalendar.now();
-        LocalDate today = now.toLocalDate();
-        Map<UUID, List<ServiceBooking>> bookings = bookingRepository.findByOffering_IdInAndStatusInAndDayBetween(
-                        offerings.stream().map(ServiceOffering::getId).toList(), BookingStatus.OPEN, today,
-                        today.plusDays(SlotCalendar.DAYS_AHEAD))
-                .stream().collect(Collectors.groupingBy(b -> b.getOffering().getId()));
-        return offerings.stream().collect(Collectors.toMap(ServiceOffering::getId,
-                o -> new SlotCalendar(o, bookings.getOrDefault(o.getId(), List.of()), now)));
+        return calendars.of(List.of(offering)).get(offeringId).days(SlotCalendar.today(), SlotCalendar.DAYS_AHEAD + 1);
     }
 
     /** Whole kilometres, as the positions of PIN codes are not more exact. */

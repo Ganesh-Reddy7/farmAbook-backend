@@ -5,5 +5,14 @@ public enum TractorScheduleStatus {
     IN_PROGRESS,
     PAUSED,
     COMPLETED,
-    CANCELLED
+    CANCELLED;
+
+    /** Its clock runs or has a break. */
+    public boolean isOpen() {
+        return this == IN_PROGRESS || this == PAUSED;
+    }
+
+    public boolean isUnfinished() {
+        return this == PENDING || isOpen();
+    }
 }

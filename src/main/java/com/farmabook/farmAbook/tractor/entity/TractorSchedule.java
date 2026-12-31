@@ -7,7 +7,9 @@ import lombok.*;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 
 @Data
@@ -73,6 +75,9 @@ public class TractorSchedule {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    /** The booked service this job comes from, if any. The booking then decides when it ends. */
+    private UUID bookingId;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
@@ -87,6 +92,25 @@ public class TractorSchedule {
     @PreUpdate
     public void preUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    /** Changes the status and lets the clock run only during the work. */
+    public void moveTo(TractorScheduleStatus next, LocalDateTime now) {
+        Long worked = elapsedSeconds(now);
+        workedSeconds = worked == null ? 0 : worked;
+        clockStartedAt = next == TractorScheduleStatus.IN_PROGRESS ? now : null;
+        status = next;
+        updatedAt = now;
+    }
+
+    /** Time worked without breaks, null unless the job is open. */
+    public Long elapsedSeconds(LocalDateTime now) {
+        if (!status.isOpen()) return null;
+        if (status == TractorScheduleStatus.PAUSED) return workedSeconds;
+        // Jobs started before pausing was possible have no clock. They were last updated when they started
+        LocalDateTime started = clockStartedAt != null ? clockStartedAt : updatedAt;
+        if (started == null) return null;
+        return workedSeconds + Math.max(Duration.between(started, now).toSeconds(), 0);
     }
 
 }

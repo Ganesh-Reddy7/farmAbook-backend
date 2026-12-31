@@ -36,6 +36,7 @@ public class TractorActivityDTO {
     private BigDecimal fuelLitres; // diesel the job used, optional
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private BigDecimal fuelCost;
+    private UUID bookingId; // the booked service it comes from, optional
 
     // --- Getters and Setters ---
     public Long getId() { return id; }
@@ -86,6 +87,9 @@ public class TractorActivityDTO {
     public BigDecimal getFuelCost() { return fuelCost; }
 
     public void setFuelCost(BigDecimal fuelCost) { this.fuelCost = fuelCost; }
+
+    public UUID getBookingId() { return bookingId; }
+    public void setBookingId(UUID bookingId) { this.bookingId = bookingId; }
 
     public UUID getEquipmentId() { return equipmentId; }
     public void setEquipmentId(UUID equipmentId) { this.equipmentId = equipmentId; }

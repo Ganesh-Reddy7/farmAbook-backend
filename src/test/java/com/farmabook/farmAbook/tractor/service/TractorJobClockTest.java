@@ -33,7 +33,7 @@ class TractorJobClockTest {
     private final TractorScheduleRepository repository = mock(TractorScheduleRepository.class);
     private final TractorFuelService fuel = mock(TractorFuelService.class);
     private final TractorScheduleServiceImpl service = new TractorScheduleServiceImpl(
-            repository, null, null, fuel, mock(FarmerAccessService.class), null);
+            repository, null, null, fuel, mock(FarmerAccessService.class), null, null, null);
     private final TractorSchedule job = new TractorSchedule();
 
     @BeforeEach

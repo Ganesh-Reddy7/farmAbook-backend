@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.tractor.controller;
 
+import com.farmabook.farmAbook.booking.service.BookingService;
 import com.farmabook.farmAbook.common.config.SecurityConfig;
 import com.farmabook.farmAbook.common.security.JwtAuthenticationFilter;
 import com.farmabook.farmAbook.common.security.JwtUtil;
@@ -31,6 +32,7 @@ import com.farmabook.farmAbook.tractor.service.TractorFuelService;
 import com.farmabook.farmAbook.tractor.service.TractorService;
 import com.farmabook.farmAbook.tractor.service.DieselPriceStore;
 import com.farmabook.farmAbook.tractor.service.impl.TractorScheduleServiceImpl;
+import com.farmabook.farmAbook.tractor.service.BookingJobs;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -77,6 +79,8 @@ class TractorOwnershipTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtUtil jwtUtil;
+    @MockitoBean private BookingJobs bookingJobs;
+    @MockitoBean private BookingService bookingService;
     @MockitoBean private FarmerRepository farmerRepository;
     @MockitoBean private TractorRepository tractorRepository;
     @MockitoBean private TractorActivityRepository activityRepository;

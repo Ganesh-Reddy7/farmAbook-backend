@@ -27,6 +27,7 @@ class SlotCalendarTest {
 
     private final ServiceOffering offering = new ServiceOffering();
     private final List<ServiceBooking> bookings = new ArrayList<>();
+    private OtherWork.Machines machines = OtherWork.Machines.NONE;
     private LocalDateTime now = MONDAY.minusDays(1).atTime(12, 0);
 
     @BeforeEach
@@ -80,8 +81,24 @@ class SlotCalendarTest {
                 .isNotEmpty().allMatch(day -> !day.isAfter(last));
     }
 
+    @Test
+    void otherWorkTakesMachinesOnlyWhenNoneIsLeftOver() {
+        List<OtherWork.Job> jobs = List.of(job(1, 7, 9), job(1, 7, 8), job(2, 9, 10));
+        machines = new OtherWork.Machines(2, jobs);
+        assertThat(calendar().days(MONDAY, 1).get(0).slots()).extracting(DaySlotsDTO.Slot::free).as("one, then both")
+                .containsExactly(1, 0);
+        book(SIX, EIGHT);
+        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
+        machines = new OtherWork.Machines(3, jobs); // the third is not offered
+        assertThat(calendar().days(MONDAY, 1).get(0).slots()).extracting(DaySlotsDTO.Slot::free).containsExactly(1, 1);
+    }
+
+    private static OtherWork.Job job(int machine, int from, int to) {
+        return new OtherWork.Job(machine, MONDAY.atTime(from, 0), MONDAY.atTime(to, 0));
+    }
+
     private SlotCalendar calendar() {
-        return new SlotCalendar(offering, bookings, now);
+        return new SlotCalendar(offering, bookings, machines, now);
     }
 
     private void book(LocalTime start, LocalTime end) {

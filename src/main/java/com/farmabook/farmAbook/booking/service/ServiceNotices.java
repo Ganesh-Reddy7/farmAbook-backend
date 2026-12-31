@@ -8,8 +8,10 @@ import com.farmabook.farmAbook.booking.entity.ServiceEvent;
 import com.farmabook.farmAbook.booking.entity.ServiceOffering;
 import com.farmabook.farmAbook.booking.enums.BookingSide;
 import com.farmabook.farmAbook.booking.enums.ServiceEventType;
+import com.farmabook.farmAbook.booking.event.BookingChangedEvent;
 import com.farmabook.farmAbook.booking.repository.ServiceEventRepository;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,14 +20,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/** Keeps the steps of bookings and tells the other side about them. */
+/** Keeps the steps of bookings, tells the other side about them, and also other modules. */
 @Service
 public class ServiceNotices {
 
     private final ServiceEventRepository eventRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public ServiceNotices(ServiceEventRepository eventRepository) {
+    public ServiceNotices(ServiceEventRepository eventRepository, ApplicationEventPublisher eventPublisher) {
         this.eventRepository = eventRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     void toProvider(ServiceEventType type, ServiceBooking booking) {
@@ -48,6 +52,7 @@ public class ServiceNotices {
         event.setRecipientId(recipient);
         event.setPerson(person);
         eventRepository.save(event);
+        if (booking != null) eventPublisher.publishEvent(new BookingChangedEvent(booking, type));
     }
 
     @Transactional(readOnly = true)
