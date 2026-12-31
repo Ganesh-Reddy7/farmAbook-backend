@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.booking.entity;
 
+import com.farmabook.farmAbook.common.entity.LocalText;
 import com.farmabook.farmAbook.booking.enums.PriceUnit;
 
 import jakarta.persistence.AttributeOverride;

@@ -1,7 +1,7 @@
 package com.farmabook.farmAbook.booking.service;
 
 import com.farmabook.farmAbook.booking.dto.NewNoticesDTO;
-import com.farmabook.farmAbook.booking.dto.PageDTO;
+import com.farmabook.farmAbook.common.dto.PageDTO;
 import com.farmabook.farmAbook.booking.dto.ServiceNoticeDTO;
 import com.farmabook.farmAbook.booking.entity.ServiceBooking;
 import com.farmabook.farmAbook.booking.entity.ServiceEvent;

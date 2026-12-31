@@ -2,7 +2,7 @@ package com.farmabook.farmAbook.booking.service;
 
 import com.farmabook.farmAbook.booking.dto.BookingDTO;
 import com.farmabook.farmAbook.booking.dto.BookingDetailDTO;
-import com.farmabook.farmAbook.booking.dto.PageDTO;
+import com.farmabook.farmAbook.common.dto.PageDTO;
 import com.farmabook.farmAbook.booking.dto.ReviewDTO;
 import com.farmabook.farmAbook.booking.dto.ServiceSummaryDTO;
 import com.farmabook.farmAbook.booking.dto.TripDTO;

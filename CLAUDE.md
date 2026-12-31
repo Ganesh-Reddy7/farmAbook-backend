@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `ServiceBookingFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -30,6 +30,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
 | `booking` | Services: farmers book drones, tractors, JCBs and more at providers nearby |
+| `exchange` | Rent & Buy: farmers rent out and sell things to each other |
 | `loan`, `tractor` | One feature each |
 | `weather` | Forecast of a place and what it means for farm work |
 | `news` | Farming news of publishers' feeds, sorted by topic and crop |
@@ -102,6 +103,17 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - Farmers pay the provider directly. Agrivo keeps only the amount and whether it was paid.
 - A farmer can add the cost of a finished booking to a crop: `POST /api/investments` with `bookingId` (`Investment.bookingId`), once per booking until that investment is removed. `POST /api/investments/split` makes one investment per crop from one cost, with or without a booking. `cultivation` depends on `booking`, never the other way round. Whether it was paid is only taken over when adding; later changes in one do not change the other.
 - `service_events` is the history of a booking and the notices in one.
+
+## Rent & Buy (`exchange`)
+
+- Farmers offer tractors, motors, pipes and more to other farmers, for rent, for sale or both. A new kind is only a row in `exchange_kinds` (names in en, te, hi; `needs_papers` for things with an RC).
+- Items appear at once, without an admin. Farmers can report them, and an admin keeps, removes or restores them (`ExchangeAdminService`).
+- Every step takes `ItemLock` first: the row of the item is the only lock for the item and all its deals. `ItemCalendar` says how many pieces are free on a day. Only accepted deals take pieces, requests do not; a sold piece must be free on every later day. What is late still is not there today.
+- Accepting declines the other requests that no longer fit (`TAKEN`). Completing a sale takes its pieces off, and the last one closes the item.
+- Renting goes requested, accepted, handed over, completed; buying has no handing over. Prices are for one piece, the rent also for one day, and the last day counts.
+- Phones and the exact place are only sent once the owner accepted (`DealStatus.showsPhone`). Farmers pay each other directly; Agrivo keeps only the amount, the deposit and whether it was paid.
+- `ExchangeJob` closes requests without an answer (48 hours, at the latest at the end of the first day), rents that never began, sales not finished after 14 days and deals of closed accounts. It reminds both sides on the last day and once more when it is late.
+- It depends only on `catalog`, `farmer`, `identity` and `common`. `PageDTO` and `LocalText` are in `common`, shared with `booking`.
 
 ## Booked tractor work
 

@@ -7,7 +7,7 @@ import com.farmabook.farmAbook.booking.dto.BookingRatingDTO;
 import com.farmabook.farmAbook.booking.dto.BookingReasonDTO;
 import com.farmabook.farmAbook.booking.dto.BookingRequestDTO;
 import com.farmabook.farmAbook.booking.dto.BookingResultDTO;
-import com.farmabook.farmAbook.booking.dto.PageDTO;
+import com.farmabook.farmAbook.common.dto.PageDTO;
 import com.farmabook.farmAbook.booking.enums.BookingSide;
 import com.farmabook.farmAbook.booking.enums.BookingStatus;
 import com.farmabook.farmAbook.booking.service.BookingQueryService;

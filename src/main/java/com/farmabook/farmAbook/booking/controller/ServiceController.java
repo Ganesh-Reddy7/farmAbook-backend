@@ -3,7 +3,7 @@ package com.farmabook.farmAbook.booking.controller;
 import com.farmabook.farmAbook.booking.dto.DaySlotsDTO;
 import com.farmabook.farmAbook.booking.dto.NewNoticesDTO;
 import com.farmabook.farmAbook.booking.dto.OfferingDTO;
-import com.farmabook.farmAbook.booking.dto.PageDTO;
+import com.farmabook.farmAbook.common.dto.PageDTO;
 import com.farmabook.farmAbook.booking.dto.ProviderCardDTO;
 import com.farmabook.farmAbook.booking.dto.ServiceNoticeDTO;
 import com.farmabook.farmAbook.booking.dto.ServiceSummaryDTO;

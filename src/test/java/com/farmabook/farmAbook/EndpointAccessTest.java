@@ -39,6 +39,7 @@ class EndpointAccessTest {
             "PincodeController.getRoad",
             "RoleController.getSignupRoles",
             "ServiceController.findProviders",
+            "ExchangeController.getKinds",
             "ServiceController.getTypes",
             "UserController.login",
             "UserController.registerUser",

@@ -3,7 +3,7 @@ package com.farmabook.farmAbook.booking.controller;
 import com.farmabook.farmAbook.booking.dto.DocumentDTO;
 import com.farmabook.farmAbook.booking.dto.OfferingDecisionDTO;
 import com.farmabook.farmAbook.booking.dto.OfferingReviewDTO;
-import com.farmabook.farmAbook.booking.dto.PageDTO;
+import com.farmabook.farmAbook.common.dto.PageDTO;
 import com.farmabook.farmAbook.booking.enums.OfferingStatus;
 import com.farmabook.farmAbook.booking.service.ServiceAdminService;
 import com.farmabook.farmAbook.common.dto.ApiResponse;

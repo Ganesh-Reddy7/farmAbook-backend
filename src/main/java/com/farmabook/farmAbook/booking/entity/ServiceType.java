@@ -1,5 +1,6 @@
 package com.farmabook.farmAbook.booking.entity;
 
+import com.farmabook.farmAbook.common.entity.LocalText;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;

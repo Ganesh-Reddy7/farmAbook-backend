@@ -1,4 +1,4 @@
-package com.farmabook.farmAbook.booking.dto;
+package com.farmabook.farmAbook.common.dto;
 
 import org.springframework.data.domain.Page;
 

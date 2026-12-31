@@ -1,4 +1,4 @@
-package com.farmabook.farmAbook.booking.entity;
+package com.farmabook.farmAbook.common.entity;
 
 import jakarta.persistence.Embeddable;
 import org.springframework.context.i18n.LocaleContextHolder;
