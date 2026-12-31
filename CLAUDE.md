@@ -29,7 +29,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `catalog` | Reference data: `location`, `crop` |
 | `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
-| `booking` | Services: farmers book drones, borewell rigs and more at providers nearby |
+| `booking` | Services: farmers book drones, tractors, JCBs and more at providers nearby |
 | `loan`, `tractor` | One feature each |
 | `weather` | Forecast of a place and what it means for farm work |
 | `news` | Farming news of publishers' feeds, sorted by topic and crop |
@@ -88,7 +88,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 ## Services (`booking`)
 
-- A new service is only rows in `service_types` and `service_works` (names in en, te, hi; unit `ACRE`, `FOOT`, `HOUR` or `JOB`), no code. The app needs only a picture for it.
+- A new service is only rows in `service_types` and `service_works` (names in en, te, hi; unit `ACRE`, `FOOT`, `HOUR` or `JOB`), no code. The app needs only a picture for it. There are eight: drone, borewell, tractor, JCB, combine harvester, transplanting machine, straw baler, motor repair. Only `TRACTOR` is connected to another module.
 - One role for all providers, `SERVICE_PROVIDER`. It can be chosen at the registration, and `PUT /api/services/mine` gives it to any user. Do not add a `ProfileCompletionChecker` for it: the app opens the form of farmers for an incomplete profile.
 - Farmers see a `ServiceOffering` only when an admin approved it. Another licence number needs a new approval, prices and times do not. The photo of the licence is deleted with the decision.
 - A provider is found when the PIN code of the work is within `radius_km` of the base PIN code, in a straight line. Positions are in `pincodes` (GeoNames, CC BY 4.0, the app must name it) and are right within some kilometres. `PincodeService` asks api.postalpincode.in once for a missing one; it has no position, so the one of similar PIN codes is taken.
