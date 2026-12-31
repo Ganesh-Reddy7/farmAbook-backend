@@ -91,7 +91,7 @@ public class BookingQueryService {
             ServiceBookingRepository.Earned month = bookingRepository.sumEarned(userId, today.withDayOfMonth(1));
             provider = new ServiceSummaryDTO.Provider(
                     bookingRepository.countByOffering_Provider_UserIdAndStatusIn(userId, Set.of(BookingStatus.REQUESTED)),
-                    bookingRepository.countByOffering_Provider_UserIdAndDayAndStatusIn(userId, today, COMING),
+                    bookingRepository.countOn(userId, today, COMING),
                     bookingRepository.countByOffering_Provider_UserIdAndStatusIn(userId, COMING),
                     month.getJobs(), month.getAmount(), month.getUnpaid());
         }
@@ -114,7 +114,7 @@ public class BookingQueryService {
                 b.getOffering().getType().getCode(), b.getOffering().getType().getName().text(),
                 b.getWork().getName().text(), b.getWork().getUnit(),
                 side == BookingSide.FARMER ? provider.getName() : b.getFarmerName(), contact ? phone : null,
-                b.getDay(), b.getStartTime(), b.getEndTime(), b.getPincode().getPincode(), b.getPlace(),
+                b.getDay(), b.getDays(), b.getWorkers(), b.getStartTime(), b.getEndTime(), b.getPincode().getPincode(), b.getPlace(),
                 b.getPincode().getDistrict(), ServiceSearch.kilometres(b.getPincode().distanceTo(provider.getBase())),
                 b.getNote(), b.getPrice(), b.getQuantity(), b.getAmount(), b.getFinalQuantity(), b.getFinalAmount(),
                 b.getPaidAt(), b.getStatus(), b.getReason(), b.getReasonNote(), b.getAnswerBy(), rated, b.getCreatedAt());

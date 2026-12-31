@@ -65,9 +65,12 @@ final class SlotCalendar {
         return Optional.empty();
     }
 
-    /** The time that begins then, when a machine is free. */
-    Optional<DaySlotsDTO.Slot> findFree(LocalDate day, LocalTime start) {
-        return slotsOf(day).stream().filter(slot -> slot.start().equals(start) && slot.free() > 0).findFirst();
+    /** The time that begins then, when so many places are free on each of the days in a row. */
+    Optional<DaySlotsDTO.Slot> findFree(LocalDate day, LocalTime start, int days, int places) {
+        for (int i = 1; i < days; i++) {
+            if (findFree(day.plusDays(i), start, 1, places).isEmpty()) return Optional.empty();
+        }
+        return slotsOf(day).stream().filter(slot -> slot.start().equals(start) && slot.free() >= places).findFirst();
     }
 
     private List<DaySlotsDTO.Slot> slotsOf(LocalDate day) {
@@ -86,8 +89,8 @@ final class SlotCalendar {
 
     /** Also counts bookings from before the provider changed the times. */
     private int taken(LocalDate day, WeeklySlot slot) {
-        return (int) bookings.stream()
-                .filter(b -> b.getDay().equals(day) && slot.overlaps(b.getStartTime(), b.getEndTime()))
-                .count();
+        return bookings.stream()
+                .filter(b -> b.isOn(day) && slot.overlaps(b.getStartTime(), b.getEndTime()))
+                .mapToInt(ServiceBooking::places).sum();
     }
 }

@@ -88,11 +88,12 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 
 ## Services (`booking`)
 
-- A new service is only rows in `service_types` and `service_works` (names in en, te, hi; unit `ACRE`, `FOOT`, `HOUR` or `JOB`), no code. The app needs only a picture for it. There are eight: drone, borewell, tractor, JCB, combine harvester, transplanting machine, straw baler, motor repair. Only `TRACTOR` is connected to another module.
+- A new service is only rows in `service_types` and `service_works` (names in en, te, hi; unit `ACRE`, `FOOT`, `HOUR`, `JOB` or `WORKER_DAY`), no code. The app needs only a picture for it. There are nine: farm workers, drone, borewell, tractor, JCB, combine harvester, transplanting machine, straw baler, motor repair. Only `TRACTOR` is connected to another module.
 - One role for all providers, `SERVICE_PROVIDER`. It can be chosen at the registration, and `PUT /api/services/mine` gives it to any user. Do not add a `ProfileCompletionChecker` for it: the app opens the form of farmers for an incomplete profile.
 - Farmers see a `ServiceOffering` only when an admin approved it. Another licence number needs a new approval, prices and times do not. The photo of the licence is deleted with the decision.
 - A provider is found when the PIN code of the work is within `radius_km` of the base PIN code, in a straight line. Positions are in `pincodes` (GeoNames, CC BY 4.0, the app must name it) and are right within some kilometres. `PincodeService` asks api.postalpincode.in once for a missing one; it has no position, so the one of similar PIN codes is taken.
 - `SlotCalendar` works out the free times: weekly times without days off, `machines` bookings at the same time, 2 hours to 60 days ahead. Bookings take their time from the request on.
+- Groups of workers have the unit `WORKER_DAY`: `machines` is the size of the group, and a booking takes `workers` places on `days` days in a row (1 to 7) at the same time. The backend works out the quantity (workers × days), and the limits of the price are workers. For days ask `isOn` and `lastDay()`, in queries `last_day`, which the database works out. The leader confirms that all are 18 or older, and of an ID with 12 digits (Aadhaar) only the last 4 are stored.
 - Take a time or change an offering only after `OfferingLock.lock`, which reads it again; steps of a booking lock the booking first, then the offering.
 - Bookings keep name, phone, price and time from when they were made. The other side's phone is only sent while a booking is open or completed.
 - `BookingExpiryJob` closes requests without an answer (24 hours, at the latest when the time begins), accepted work not finished after 7 days, and bookings of closed accounts.

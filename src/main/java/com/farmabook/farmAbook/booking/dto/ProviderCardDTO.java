@@ -16,6 +16,7 @@ public record ProviderCardDTO(
         BigDecimal rating,
         int ratingCount,
         int jobsDone,
+        int machines,
         BigDecimal price,
         PriceUnit unit,
         String workName,

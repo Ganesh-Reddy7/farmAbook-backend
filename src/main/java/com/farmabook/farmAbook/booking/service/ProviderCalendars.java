@@ -43,7 +43,7 @@ class ProviderCalendars {
     List<ServiceBooking> bookings(Collection<ServiceOffering> offerings) {
         if (offerings.isEmpty()) return List.of();
         LocalDate today = SlotCalendar.today();
-        return bookingRepository.findByOffering_IdInAndStatusInAndDayBetween(
+        return bookingRepository.findInPeriod(
                 offerings.stream().map(ServiceOffering::getId).toList(), BookingStatus.OPEN, today,
                 today.plusDays(SlotCalendar.DAYS_AHEAD));
     }

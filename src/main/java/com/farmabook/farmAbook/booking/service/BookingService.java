@@ -14,6 +14,7 @@ import com.farmabook.farmAbook.booking.entity.WorkPrice;
 import com.farmabook.farmAbook.booking.enums.BookingSide;
 import com.farmabook.farmAbook.booking.enums.BookingStatus;
 import com.farmabook.farmAbook.booking.enums.CancelReason;
+import com.farmabook.farmAbook.booking.enums.PriceUnit;
 import com.farmabook.farmAbook.booking.enums.ServiceEventType;
 import com.farmabook.farmAbook.booking.repository.ServiceBookingRepository;
 import com.farmabook.farmAbook.booking.repository.ServiceRatingRepository;
@@ -27,6 +28,7 @@ import com.farmabook.farmAbook.identity.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -89,7 +91,12 @@ public class BookingService {
         if (work == null || price == null) {
             throw new BusinessRuleException("This service is not available at the moment");
         }
-        if (!price.accepts(dto.quantity())) {
+        boolean workers = work.getUnit() == PriceUnit.WORKER_DAY;
+        if (workers ? dto.workers() == null || dto.days() == null : dto.quantity() == null) {
+            throw new BusinessRuleException(workers ? "Please choose the number of workers and days" : "Quantity is required");
+        }
+        BigDecimal quantity = workers ? BigDecimal.valueOf(dto.workers() * dto.days()) : dto.quantity();
+        if (!price.accepts(workers ? BigDecimal.valueOf(dto.workers()) : quantity)) {
             throw new BusinessRuleException("The quantity is outside what this provider accepts");
         }
         if (ServiceSearch.kilometres(pincode.distanceTo(offering.getProvider().getBase())) > offering.getProvider().getRadiusKm()) {
@@ -101,6 +108,10 @@ public class BookingService {
         ServiceBooking booking = new ServiceBooking();
         booking.setOffering(offering);
         booking.setFarmerId(userId);
+        if (workers) {
+            booking.setWorkers(dto.workers());
+            booking.setDays(dto.days());
+        }
         takeTime(booking, dto.day(), dto.start());
         booking.setBookingNo(bookingRepository.nextNumber());
         booking.setWork(work);
@@ -110,8 +121,8 @@ public class BookingService {
         booking.setPlace(dto.place().trim());
         booking.setNote(dto.note() == null || dto.note().isBlank() ? null : dto.note().trim());
         booking.setPrice(price.price());
-        booking.setQuantity(dto.quantity());
-        booking.setAmount(price.price().multiply(dto.quantity()).setScale(2, RoundingMode.HALF_UP));
+        booking.setQuantity(quantity);
+        booking.setAmount(price.price().multiply(quantity).setScale(2, RoundingMode.HALF_UP));
         bookingRepository.save(booking);
         notices.toProvider(ServiceEventType.REQUESTED, booking);
         return booking.getId();
@@ -210,7 +221,7 @@ public class BookingService {
         boolean unanswered = booking.getStatus() == BookingStatus.REQUESTED
                 && booking.getAnswerBy().isBefore(SlotCalendar.now());
         boolean forgotten = (booking.getStatus() == BookingStatus.ACCEPTED || booking.getStatus() == BookingStatus.STARTED)
-                && booking.getDay().isBefore(SlotCalendar.today().minusDays(DAYS_TO_FINISH));
+                && booking.lastDay().isBefore(SlotCalendar.today().minusDays(DAYS_TO_FINISH));
         if (!unanswered && !forgotten) return;
         booking.setStatus(BookingStatus.EXPIRED);
         notices.toFarmer(ServiceEventType.EXPIRED, booking);
@@ -234,10 +245,11 @@ public class BookingService {
                 .filter(other -> !other.getId().equals(booking.getId())).toList();
         OtherWork.Machines machines = calendars.machines(List.of(offering))
                 .getOrDefault(offering.getId(), OtherWork.Machines.NONE);
-        DaySlotsDTO.Slot slot = new SlotCalendar(offering, others, machines, SlotCalendar.now()).findFree(day, start)
+        DaySlotsDTO.Slot slot = new SlotCalendar(offering, others, machines, SlotCalendar.now())
+                .findFree(day, start, booking.getDays(), booking.places())
                 .orElseThrow(() -> new BusinessRuleException(TAKEN));
         boolean twice = others.stream().anyMatch(other -> other.getFarmerId().equals(booking.getFarmerId())
-                && other.getDay().equals(day)
+                && !other.getDay().isAfter(day.plusDays(booking.getDays() - 1)) && !other.lastDay().isBefore(day)
                 && other.getStartTime().isBefore(slot.end()) && other.getEndTime().isAfter(slot.start()));
         if (twice) throw new BusinessRuleException("You already have a booking at this time");
         booking.setDay(day);

@@ -45,25 +45,25 @@ class SlotCalendarTest {
         assertThat(days.get(0).slots()).containsExactly(new DaySlotsDTO.Slot(SIX, EIGHT, 2), new DaySlotsDTO.Slot(EIGHT, TEN, 2));
         offering.getProvider().setDaysOff(Set.of(MONDAY));
         assertThat(calendar().nextFree(MONDAY, 7)).contains(MONDAY.plusDays(2));
-        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
+        assertThat(calendar().findFree(MONDAY, SIX, 1, 1)).isEmpty();
     }
 
     @Test
     void everyBookingTakesOneMachine() {
         book(SIX, EIGHT);
-        assertThat(calendar().findFree(MONDAY, SIX)).get().extracting(DaySlotsDTO.Slot::free).isEqualTo(1);
+        assertThat(calendar().findFree(MONDAY, SIX, 1, 1)).get().extracting(DaySlotsDTO.Slot::free).isEqualTo(1);
         book(SIX, EIGHT);
-        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
-        assertThat(calendar().findFree(MONDAY, EIGHT)).get().extracting(DaySlotsDTO.Slot::free).isEqualTo(2);
-        assertThat(calendar().findFree(MONDAY.plusDays(7), SIX)).isPresent();
+        assertThat(calendar().findFree(MONDAY, SIX, 1, 1)).isEmpty();
+        assertThat(calendar().findFree(MONDAY, EIGHT, 1, 1)).get().extracting(DaySlotsDTO.Slot::free).isEqualTo(2);
+        assertThat(calendar().findFree(MONDAY.plusDays(7), SIX, 1, 1)).isPresent();
     }
 
     @Test
     void aBookingOfOldTimesTakesAllTimesItTouches() {
         offering.setMachines((short) 1);
         book(LocalTime.of(7, 0), LocalTime.of(9, 0));
-        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
-        assertThat(calendar().findFree(MONDAY, EIGHT)).isEmpty();
+        assertThat(calendar().findFree(MONDAY, SIX, 1, 1)).isEmpty();
+        assertThat(calendar().findFree(MONDAY, EIGHT, 1, 1)).isEmpty();
     }
 
     @Test
@@ -88,9 +88,24 @@ class SlotCalendarTest {
         assertThat(calendar().days(MONDAY, 1).get(0).slots()).extracting(DaySlotsDTO.Slot::free).as("one, then both")
                 .containsExactly(1, 0);
         book(SIX, EIGHT);
-        assertThat(calendar().findFree(MONDAY, SIX)).isEmpty();
+        assertThat(calendar().findFree(MONDAY, SIX, 1, 1)).isEmpty();
         machines = new OtherWork.Machines(3, jobs); // the third is not offered
         assertThat(calendar().days(MONDAY, 1).get(0).slots()).extracting(DaySlotsDTO.Slot::free).containsExactly(1, 1);
+    }
+
+    @Test
+    void aGroupIsSharedByWorkersAndDays() {
+        offering.setMachines((short) 10);
+        offering.setSlots(Set.of(slot(1, SIX, EIGHT), slot(2, SIX, EIGHT), slot(3, SIX, EIGHT), slot(5, SIX, EIGHT)));
+        ServiceBooking b = book(SIX, EIGHT);
+        b.setWorkers((short) 6);
+        b.setDays((short) 2);
+        assertThat(calendar().days(MONDAY, 3)).extracting(day -> day.slots().get(0).free()).containsExactly(4, 4, 10);
+        assertThat(calendar().findFree(MONDAY, SIX, 3, 4)).isPresent();
+        assertThat(calendar().findFree(MONDAY, SIX, 1, 5)).isEmpty();
+        assertThat(calendar().findFree(MONDAY.plusDays(1), SIX, 2, 5)).as("too few on the first day").isEmpty();
+        assertThat(calendar().findFree(MONDAY.plusDays(2), SIX, 1, 10)).isPresent();
+        assertThat(calendar().findFree(MONDAY.plusDays(2), SIX, 2, 1)).as("no work on Thursday").isEmpty();
     }
 
     private static OtherWork.Job job(int machine, int from, int to) {
@@ -101,12 +116,13 @@ class SlotCalendarTest {
         return new SlotCalendar(offering, bookings, machines, now);
     }
 
-    private void book(LocalTime start, LocalTime end) {
+    private ServiceBooking book(LocalTime start, LocalTime end) {
         ServiceBooking b = new ServiceBooking();
         b.setDay(MONDAY);
         b.setStartTime(start);
         b.setEndTime(end);
         bookings.add(b);
+        return b;
     }
 
     private static WeeklySlot slot(int weekday, LocalTime start, LocalTime end) {

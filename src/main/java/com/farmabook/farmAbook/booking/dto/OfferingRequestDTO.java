@@ -16,13 +16,18 @@ import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.List;
 
-/** The document is needed the first time, with another licence number and after a rejection. */
+/**
+ * The document is needed the first time, with another licence number and after a rejection.
+ *
+ * @param adultsOnly the leader of a group confirms that all workers are 18 or older, not needed for machines
+ */
 public record OfferingRequestDTO(
         @NotBlank(message = "Licence number is required") @Size(max = 60) String licenceNumber,
         @Size(max = Base64Image.MAX_LENGTH, message = "The picture is too large") String document,
-        @NotNull(message = "Machines are required") @Min(1) @Max(50) Short machines,
+        @NotNull(message = "Machines are required") @Min(1) @Max(100) Short machines,
         @NotEmpty(message = "Prices are required") @Size(max = 50) List<@Valid @NotNull Price> prices,
-        @NotEmpty(message = "Times are required") @Size(max = 70) List<@Valid @NotNull Slot> slots) {
+        @NotEmpty(message = "Times are required") @Size(max = 70) List<@Valid @NotNull Slot> slots,
+        Boolean adultsOnly) {
 
     public record Price(
             @NotBlank String workCode,

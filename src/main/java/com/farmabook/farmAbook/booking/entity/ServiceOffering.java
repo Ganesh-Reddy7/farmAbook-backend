@@ -61,7 +61,7 @@ public class ServiceOffering {
     @Column(nullable = false, length = 60)
     private String licenceNumber;
 
-    /** So many bookings fit into the same time. */
+    /** So many bookings fit into the same time. For a group it is the number of workers. */
     @Column(nullable = false)
     private Short machines;
 

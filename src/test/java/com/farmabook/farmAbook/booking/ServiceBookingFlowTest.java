@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -192,6 +193,54 @@ class ServiceBookingFlowTest {
         assertThat(tryToBook(farmer, offering, DAY, "06:00", "5", GIDDALUR)).isEqualTo(409);
         for (int i = 1; i <= 4; i++) book(offering, DAY.plusDays(i), "06:00", "5");
         assertThat(tryToBook(farmer, offering, DAY.plusDays(5), "06:00", "5", GIDDALUR)).as("too many").isEqualTo(409);
+    }
+
+    @Test
+    void farmersShareAGroupOfWorkers() throws Exception {
+        saveProfile(30);
+        Map<String, Object> group = new HashMap<>(Map.of("licenceNumber", "1234 5678 9012", "document", PICTURE,
+                "machines", 10, "prices", List.of(Map.of("workCode", "WORKERS_WEEDING", "price", 500, "minQuantity", 2)),
+                "slots", IntStream.rangeClosed(1, 7).mapToObj(d -> Map.of("weekday", d, "start", "08:00", "end", "17:00")).toList()));
+        refused(409, provider, "PUT", "/mine/WORKERS", group);
+        group.put("adultsOnly", true);
+        JsonNode mine = ok(provider, "PUT", "/mine/WORKERS", group).at("/offerings/0");
+        assertThat(mine.at("/licenceNumber").asText()).as("no whole Aadhaar number").isEqualTo("XXXX-9012");
+        String offering = mine.at("/id").asText();
+        decide(offering, "APPROVED");
+        group.putAll(Map.of("licenceNumber", "XXXX-9012", "machines", 12));
+        group.remove("document");
+        assertThat(ok(provider, "PUT", "/mine/WORKERS", group).at("/offerings/0/status").asText()).isEqualTo("APPROVED");
+
+        Map<String, Object> wish = new HashMap<>(Map.of("offeringId", offering, "workCode", "WORKERS_WEEDING",
+                "day", DAY.toString(), "start", "08:00", "pincode", GIDDALUR, "place", "Near the temple"));
+        refused(409, farmer, "POST", "/bookings", wish);
+        wish.putAll(Map.of("workers", 1, "days", 3));
+        refused(409, farmer, "POST", "/bookings", wish);
+        wish.put("workers", 13);
+        refused(409, farmer, "POST", "/bookings", wish);
+        wish.putAll(Map.of("workers", 8, "days", 8));
+        refused(400, farmer, "POST", "/bookings", wish);
+        wish.put("days", 3);
+        String id = ok(farmer, "POST", "/bookings", wish).asText();
+        JsonNode booking = ok(farmer, "GET", "/bookings/" + id, null).at("/booking");
+        assertThat(booking.at("/quantity").asInt()).isEqualTo(24);
+        assertThat(booking.at("/amount").asInt()).isEqualTo(12000);
+        assertThat(List.of(booking.at("/workers").asInt(), booking.at("/days").asInt())).containsExactly(8, 3);
+        assertThat(slots(offering, DAY.plusDays(2)).at("/0/free").asInt()).isEqualTo(4);
+        assertThat(slots(offering, DAY.plusDays(3)).at("/0/free").asInt()).isEqualTo(12);
+        refused(409, provider, "POST", "/mine/days-off", Map.of("day", DAY.plusDays(2).toString(), "off", true));
+        wish.putAll(Map.of("workers", 2, "day", DAY.plusDays(2).toString()));
+        refused(409, farmer, "POST", "/bookings", wish); // the same farmer at the same time
+
+        ok(farmer, "POST", "/bookings/" + id + "/move", Map.of("day", DAY.plusDays(1).toString(), "start", "08:00"));
+        assertThat(slots(offering, DAY).at("/0/free").asInt()).isEqualTo(12);
+        assertThat(slots(offering, DAY.plusDays(3)).at("/0/free").asInt()).isEqualTo(4);
+        ok(provider, "POST", "/bookings/" + id + "/accept", null);
+        toDay(id, TODAY.minusDays(1)); // began yesterday and goes on
+        assertThat(ok(provider, "GET", "/summary", null).at("/provider/today").asInt()).isEqualTo(1);
+        ok(provider, "POST", "/bookings/" + id + "/start", null);
+        ok(provider, "POST", "/bookings/" + id + "/complete", Map.of("quantity", 22, "amount", 11000, "paid", true));
+        assertThat(ok(farmer, "GET", "/bookings/" + id, null).at("/booking/finalQuantity").asInt()).isEqualTo(22);
     }
 
     @Test

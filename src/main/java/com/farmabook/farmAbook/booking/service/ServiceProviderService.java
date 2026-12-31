@@ -11,6 +11,7 @@ import com.farmabook.farmAbook.booking.entity.WeeklySlot;
 import com.farmabook.farmAbook.booking.entity.WorkPrice;
 import com.farmabook.farmAbook.booking.enums.BookingStatus;
 import com.farmabook.farmAbook.booking.enums.OfferingStatus;
+import com.farmabook.farmAbook.booking.enums.PriceUnit;
 import com.farmabook.farmAbook.booking.repository.ServiceBookingRepository;
 import com.farmabook.farmAbook.booking.repository.ServiceDocumentRepository;
 import com.farmabook.farmAbook.booking.repository.ServiceOfferingRepository;
@@ -111,7 +112,11 @@ public class ServiceProviderService {
                 });
         Map<String, WorkPrice> prices = readPrices(typeCode, dto.prices());
         Set<WeeklySlot> slots = readSlots(dto.slots());
-        String licence = dto.licenceNumber().trim();
+        boolean workers = prices.keySet().stream().anyMatch(code -> catalog.works().get(code).getUnit() == PriceUnit.WORKER_DAY);
+        if (workers && !Boolean.TRUE.equals(dto.adultsOnly())) {
+            throw new BusinessRuleException("All workers must be 18 or older");
+        }
+        String licence = workers ? shortened(dto.licenceNumber().trim()) : dto.licenceNumber().trim();
         boolean check = offering.getId() == null || offering.getStatus() == OfferingStatus.REJECTED
                 || !licence.equals(offering.getLicenceNumber());
         if (check && dto.document() == null) {
@@ -158,11 +163,17 @@ public class ServiceProviderService {
         // Not while a farmer is just taking a time on this day
         offeringRepository.findByProvider_UserId(userId).stream().map(ServiceOffering::getId).sorted()
                 .forEach(offeringLock::lock);
-        if (bookingRepository.existsByOffering_Provider_UserIdAndDayAndStatusIn(userId, day, BookingStatus.OPEN)) {
+        if (bookingRepository.countOn(userId, day, BookingStatus.OPEN) > 0) {
             throw new BusinessRuleException("You have bookings on this day");
         }
         provider.getDaysOff().removeIf(old -> old.isBefore(SlotCalendar.today()));
         provider.getDaysOff().add(day);
+    }
+
+    /** An Aadhaar number must not be kept, so only its end is. e-Shram numbers look the same. */
+    private static String shortened(String id) {
+        String digits = id.replaceAll("[\\s-]", "");
+        return digits.matches("\\d{12}") ? "XXXX-" + digits.substring(8) : id;
     }
 
     private Map<String, WorkPrice> readPrices(String typeCode, List<OfferingRequestDTO.Price> wanted) {

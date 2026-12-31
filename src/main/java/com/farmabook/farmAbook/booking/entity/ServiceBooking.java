@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -60,6 +61,19 @@ public class ServiceBooking {
 
     @Column(nullable = false)
     private LocalDate day;
+
+    /** So many days in a row, each at the same time. */
+    @Column(nullable = false)
+    private Short days = 1;
+
+    /** Worked out by the database, for queries. Use {@link #lastDay()}. */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @Column(insertable = false, updatable = false)
+    private LocalDate lastDay;
+
+    /** How many workers come, null when it is a machine. */
+    private Short workers;
 
     @Column(nullable = false)
     private LocalTime startTime;
@@ -122,6 +136,19 @@ public class ServiceBooking {
 
     public LocalDateTime begins() {
         return day.atTime(startTime);
+    }
+
+    public LocalDate lastDay() {
+        return day.plusDays(days - 1);
+    }
+
+    /** So many of the machines or workers of the provider it takes. */
+    public int places() {
+        return workers == null ? 1 : workers;
+    }
+
+    public boolean isOn(LocalDate date) {
+        return !date.isBefore(day) && !date.isAfter(lastDay());
     }
 
     public UUID providerId() {

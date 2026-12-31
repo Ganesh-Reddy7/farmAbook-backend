@@ -27,6 +27,8 @@ public record BookingDTO(
         String person,
         String phone,
         LocalDate day,
+        int days,
+        Short workers,
         LocalTime start,
         LocalTime end,
         String pincode,

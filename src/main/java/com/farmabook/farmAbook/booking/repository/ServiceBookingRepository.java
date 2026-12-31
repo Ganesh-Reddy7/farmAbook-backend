@@ -37,19 +37,24 @@ public interface ServiceBookingRepository extends JpaRepository<ServiceBooking, 
             UUID providerId, Collection<BookingStatus> statuses, Pageable pageable);
 
     /** What takes the times of these offerings. */
-    List<ServiceBooking> findByOffering_IdInAndStatusInAndDayBetween(
+    @Query("""
+            select b from ServiceBooking b
+            where b.offering.id in :offeringIds and b.status in :statuses and b.day <= :to and b.lastDay >= :from""")
+    List<ServiceBooking> findInPeriod(
             Collection<UUID> offeringIds, Collection<BookingStatus> statuses, LocalDate from, LocalDate to);
 
     long countByFarmerIdAndStatus(UUID farmerId, BookingStatus status);
 
     long countByFarmerIdAndStatusIn(UUID farmerId, Collection<BookingStatus> statuses);
 
-    boolean existsByOffering_Provider_UserIdAndDayAndStatusIn(
-            UUID providerId, LocalDate day, Collection<BookingStatus> statuses);
-
     long countByOffering_Provider_UserIdAndStatusIn(UUID providerId, Collection<BookingStatus> statuses);
 
-    long countByOffering_Provider_UserIdAndDayAndStatusIn(
+    /** Also those that began before this day and go on. */
+    @Query("""
+            select count(b) from ServiceBooking b
+            where b.offering.provider.userId = :providerId and b.status in :statuses
+              and b.day <= :day and b.lastDay >= :day""")
+    long countOn(
             UUID providerId, LocalDate day, Collection<BookingStatus> statuses);
 
     interface Earned {
@@ -68,7 +73,7 @@ public interface ServiceBookingRepository extends JpaRepository<ServiceBooking, 
     @Query("select b.id from ServiceBooking b where b.status = 'REQUESTED' and b.answerBy < :now")
     List<UUID> findUnanswered(LocalDateTime now);
 
-    @Query("select b.id from ServiceBooking b where b.status in ('ACCEPTED', 'STARTED') and b.day < :before")
+    @Query("select b.id from ServiceBooking b where b.status in ('ACCEPTED', 'STARTED') and b.lastDay < :before")
     List<UUID> findForgotten(LocalDate before);
 
     interface OfClosedAccount {

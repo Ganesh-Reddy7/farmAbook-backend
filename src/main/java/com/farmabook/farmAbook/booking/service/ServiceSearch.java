@@ -76,7 +76,7 @@ public class ServiceSearch {
             ServiceProvider provider = offering.getProvider();
             cards.add(new ProviderCardDTO(offering.getId(), provider.getName(), provider.getBase().getPlace(),
                     provider.getBase().getDistrict(), kilometres(distances.get(offering.getId())), offering.getRating(),
-                    offering.getRatingCount(), offering.getJobsDone(), price.price(), price.unit(), price.name(),
+                    offering.getRatingCount(), offering.getJobsDone(), offering.getMachines(), price.price(), price.unit(), price.name(),
                     calendar.nextFree(day != null ? day : today, SlotCalendar.DAYS_AHEAD + 1).orElse(null)));
         }
         cards.sort(order(sort));
