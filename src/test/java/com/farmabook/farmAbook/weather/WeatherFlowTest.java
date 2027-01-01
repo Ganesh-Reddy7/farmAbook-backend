@@ -1,9 +1,18 @@
 package com.farmabook.farmAbook.weather;
 
+import com.farmabook.farmAbook.booking.entity.ServiceBooking;
+import com.farmabook.farmAbook.booking.entity.ServiceOffering;
+import com.farmabook.farmAbook.booking.entity.ServiceProvider;
+import com.farmabook.farmAbook.booking.entity.ServiceType;
+import com.farmabook.farmAbook.booking.entity.ServiceWork;
+import com.farmabook.farmAbook.booking.enums.BookingStatus;
+import com.farmabook.farmAbook.booking.enums.OfferingStatus;
+import com.farmabook.farmAbook.catalog.location.entity.Pincode;
 import com.farmabook.farmAbook.catalog.location.entity.SubDistrict;
 import com.farmabook.farmAbook.common.security.JwtUtil;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.identity.entity.User;
+import com.farmabook.farmAbook.weather.service.BookingWeatherJob;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,10 +30,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
@@ -37,7 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Weather over HTTP, with a stand-in for open-meteo.com that moves a real answer to the present day.
- * Needs Postgres with the files in db/ up to 2027-01-22-work-weather.sql applied. Everything is rolled back.
+ * Needs Postgres with the files in db/ up to 2027-01-23-booking-weather.sql applied. Everything is rolled back.
  */
 @SpringBootTest(properties = {"mandi.feed.api-key=", "diesel.feed.url=", "news.feed.enabled=false"})
 @AutoConfigureMockMvc
@@ -51,6 +62,7 @@ class WeatherFlowTest {
     @Autowired private ObjectMapper json;
     @Autowired private JwtUtil jwtUtil;
     @Autowired private EntityManager db;
+    @Autowired private BookingWeatherJob weatherJob;
 
     private UUID user;
     private Long farmer;
@@ -211,5 +223,113 @@ class WeatherFlowTest {
         assertThat(db.createNativeQuery("SELECT code FROM service_works WHERE weather_rule IS NULL").getResultList())
                 .as("every work has a rule").isEmpty();
         assertThat(mockMvc.perform(get("/api/weather/work")).andReturn().getResponse().getStatus()).isEqualTo(403);
+    }
+
+    /** Harvesting from 12 to 15 h. The forecast has rain for tomorrow and a dry day after it. */
+    private ServiceBooking harvest(UUID provider, BookingStatus status, int daysAhead, boolean longAgo) {
+        ServiceOffering offering = db.createQuery("from ServiceOffering where provider.userId = :p", ServiceOffering.class)
+                .setParameter("p", provider).getSingleResult();
+        ServiceBooking b = new ServiceBooking();
+        b.setBookingNo(-db.createQuery("select count(b) from ServiceBooking b", Long.class).getSingleResult() - 1);
+        b.setOffering(offering);
+        b.setWork(db.find(ServiceWork.class, "HARVESTER_PADDY"));
+        b.setFarmerId(user);
+        b.setFarmerName("Anil");
+        b.setFarmerPhone("0000000001");
+        b.setDay(LocalDate.now().plusDays(daysAhead));
+        b.setStartTime(LocalTime.of(12, 0));
+        b.setEndTime(LocalTime.of(15, 0));
+        b.setPincode(db.find(Pincode.class, "523357"));
+        b.setPlace("Near the temple");
+        b.setPrice(BigDecimal.TEN);
+        b.setQuantity(BigDecimal.ONE);
+        b.setAmount(BigDecimal.TEN);
+        b.setStatus(status);
+        b.setAnswerBy(LocalDateTime.now().plusDays(1));
+        db.persist(b);
+        db.flush();
+        if (longAgo) bookedLongAgo(b);
+        return b;
+    }
+
+    private void bookedLongAgo(ServiceBooking booking) {
+        db.createNativeQuery("UPDATE service_bookings SET updated_at = now() - interval '1 day' WHERE id = ?")
+                .setParameter(1, booking.getId()).executeUpdate();
+        db.clear();
+    }
+
+    private UUID provider() {
+        User u = new User();
+        u.setUsername("Ravi");
+        u.setPhone("0000000002");
+        u.setEmail("ravi@weather.test");
+        u.setPassword("-");
+        db.persist(u);
+        ServiceProvider p = new ServiceProvider();
+        p.setUserId(u.getUserId());
+        p.setName("Ravi");
+        p.setPhone("9000000002");
+        p.setBase(db.find(Pincode.class, "523357"));
+        p.setRadiusKm((short) 20);
+        db.persist(p);
+        ServiceOffering o = new ServiceOffering();
+        o.setProvider(p);
+        o.setType(db.find(ServiceType.class, "HARVESTER"));
+        o.setStatus(OfferingStatus.APPROVED);
+        o.setLicenceNumber("L-1");
+        o.setMachines((short) 1);
+        o.setSubmittedAt(LocalDateTime.now());
+        db.persist(o);
+        return u.getUserId();
+    }
+
+    private List<?> told(ServiceBooking booking, UUID recipient) {
+        weatherJob.check();
+        db.flush();
+        db.clear();
+        return db.createNativeQuery("""
+                SELECT detail FROM service_events WHERE type = 'WEATHER' AND booking_id = ? AND recipient_id = ?
+                ORDER BY created_at""").setParameter(1, booking.getId()).setParameter(2, recipient).getResultList();
+    }
+
+    @Test
+    void tellsBothSidesOnceWhenTheWeatherTurnsBad() throws Exception {
+        UUID provider = provider();
+        ServiceBooking agreed = harvest(provider, BookingStatus.ACCEPTED, 1, true);
+        ServiceBooking dry = harvest(provider, BookingStatus.ACCEPTED, 2, true);
+        ServiceBooking open = harvest(provider, BookingStatus.REQUESTED, 1, true);
+        assertThat(told(agreed, user)).isEqualTo(List.of("RAIN"));
+        assertThat(told(agreed, provider)).as("the second check is silent").isEqualTo(List.of("RAIN"));
+        assertThat(told(dry, user)).isEmpty();
+        assertThat(told(open, user)).as("nobody agreed yet").isEmpty();
+
+        var response = mockMvc.perform(get("/api/services/notices").header("Authorization",
+                "Bearer " + jwtUtil.generateToken(user.toString(), Set.of("FARMER"), 5))).andReturn().getResponse();
+        JsonNode notice = json.readTree(response.getContentAsString()).at("/response/items/0");
+        assertThat(notice.at("/type").asText()).isEqualTo("WEATHER");
+        assertThat(notice.at("/detail").asText()).isEqualTo("RAIN");
+        assertThat(notice.at("/bookingId").asText()).isEqualTo(agreed.getId().toString());
+        response = mockMvc.perform(get("/api/services/bookings/" + agreed.getId()).header("Authorization",
+                "Bearer " + jwtUtil.generateToken(user.toString(), Set.of("FARMER"), 5))).andReturn().getResponse();
+        assertThat(json.readTree(response.getContentAsString()).at("/response/steps")).as("no step").isEmpty();
+    }
+
+    @Test
+    void doesNotRepeatWhatWasSeenWhileBooking() {
+        UUID provider = provider();
+        ServiceBooking booking = harvest(provider, BookingStatus.ACCEPTED, 1, false);
+        assertThat(told(booking, user)).as("just booked").isEmpty();
+        bookedLongAgo(booking);
+        assertThat(told(booking, user)).as("known since then").isEmpty();
+
+        // It was only hot then, rain is worse
+        db.createNativeQuery("UPDATE booking_weather SET worst = 'HEAT' WHERE booking_id = ?")
+                .setParameter(1, booking.getId()).executeUpdate();
+        assertThat(told(booking, user)).isEqualTo(List.of("RAIN"));
+
+        // Moved long ago from a day with other weather: checked anew
+        db.createNativeQuery("UPDATE booking_weather SET day = day - 1 WHERE booking_id = ?")
+                .setParameter(1, booking.getId()).executeUpdate();
+        assertThat(told(booking, provider)).hasSize(2);
     }
 }

@@ -52,6 +52,10 @@ public class ServiceEvent {
     @Column(length = 150)
     private String person;
 
+    /** Which weather, null for everything else. */
+    @Column(length = 20)
+    private String detail;
+
     @Column(nullable = false)
     private Boolean isRead = false;
 

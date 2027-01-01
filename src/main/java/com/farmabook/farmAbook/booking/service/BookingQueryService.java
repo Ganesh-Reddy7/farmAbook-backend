@@ -81,7 +81,7 @@ public class BookingQueryService {
         BookingSide side = BookingService.sideOf(userId, booking);
         ReviewDTO review = ratingRepository.findById(bookingId).map(ReviewDTO::of).orElse(null);
         return new BookingDetailDTO(toDTO(booking, side, review != null),
-                eventRepository.findByBooking_IdOrderByCreatedAtAsc(bookingId).stream()
+                eventRepository.findSteps(bookingId).stream()
                         .map(e -> new BookingDetailDTO.Step(e.getType(), e.getPerson(), e.getCreatedAt())).toList(),
                 review);
     }
@@ -123,7 +123,7 @@ public class BookingQueryService {
     /** Whether the provider had agreed before the latest step. For modules that keep the same work. */
     @Transactional(readOnly = true)
     public boolean wasAgreed(UUID bookingId) {
-        List<ServiceEvent> steps = eventRepository.findByBooking_IdOrderByCreatedAtAsc(bookingId);
+        List<ServiceEvent> steps = eventRepository.findSteps(bookingId);
         if (steps.size() < 2) return false;
         ServiceEventType before = steps.get(steps.size() - 2).getType();
         return before == ServiceEventType.ACCEPTED || before == ServiceEventType.STARTED;

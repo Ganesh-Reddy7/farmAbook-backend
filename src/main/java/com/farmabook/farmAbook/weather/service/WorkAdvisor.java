@@ -19,7 +19,7 @@ import java.util.function.ToDoubleFunction;
 final class WorkAdvisor {
 
     /** Forecasts for later days are often wrong. */
-    private static final int SURE_DAYS = 5;
+    static final int SURE_DAYS = 5;
 
     /** Rain in one hour that stops work which a little rain does not. */
     private static final double HARD_RAIN = 4;

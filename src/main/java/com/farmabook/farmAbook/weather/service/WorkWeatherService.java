@@ -52,7 +52,7 @@ public class WorkWeatherService {
         Pincode place = pincodes.require(pincode);
         Forecast forecast = forecasts.get(place.getLatitude().doubleValue(), place.getLongitude().doubleValue());
         LocalDateTime now = LocalDateTime.now(WeatherService.INDIA);
-        boolean people = work.getUnit() == PriceUnit.WORKER_DAY;
+        boolean people = isByHand(work);
         List<Risk> risks = new ArrayList<>();
         LocalDate last = now.toLocalDate();
         for (Day day : forecast.daysFrom(now.toLocalDate())) {
@@ -62,6 +62,10 @@ public class WorkWeatherService {
             }
         }
         return new WorkWeatherDTO(rule, last, risks);
+    }
+
+    static boolean isByHand(ServiceWork work) {
+        return work.getUnit() == PriceUnit.WORKER_DAY;
     }
 
     private static List<Span> spansOf(String times) {

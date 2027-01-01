@@ -15,7 +15,9 @@ import java.util.UUID;
 
 public interface ServiceEventRepository extends JpaRepository<ServiceEvent, UUID> {
 
-    List<ServiceEvent> findByBooking_IdOrderByCreatedAtAsc(UUID bookingId);
+    /** The history, without the notices about the weather. */
+    @Query("select e from ServiceEvent e where e.booking.id = :bookingId and e.type <> 'WEATHER' order by e.createdAt")
+    List<ServiceEvent> findSteps(UUID bookingId);
 
     @EntityGraph(attributePaths = {"booking.work", "booking.offering", "offering.type"})
     Page<ServiceEvent> findByRecipientIdOrderByCreatedAtDesc(UUID recipientId, Pageable pageable);

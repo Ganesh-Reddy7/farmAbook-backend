@@ -76,6 +76,13 @@ public interface ServiceBookingRepository extends JpaRepository<ServiceBooking, 
     @Query("select b.id from ServiceBooking b where b.status in ('ACCEPTED', 'STARTED') and b.lastDay < :before")
     List<UUID> findForgotten(LocalDate before);
 
+    /** Open bookings that begin on these days, with what is needed to ask for their weather. */
+    @EntityGraph(attributePaths = {"work", "pincode"})
+    @Query("""
+            select b from ServiceBooking b
+            where b.status in ('REQUESTED', 'ACCEPTED') and b.day between :from and :to and b.work.weatherRule is not null""")
+    List<ServiceBooking> findBeginning(LocalDate from, LocalDate to);
+
     interface OfClosedAccount {
         UUID getId();
         boolean getOfFarmer();

@@ -80,6 +80,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `GET /api/weather/heavy-rain` is public, because phones ask every 3 hours in the background, also when the login is over. It gives nothing about users, and loads forecasts only for places with farmers; keep both.
 - The advice are fixed rules in `FarmAdvisor`, no AI. Change its limits only together with `FarmAdvisorTest`.
 - `GET /api/weather/work` tells at which times of the next 10 days the weather disturbs a work of the services at a PIN code. `service_works.weather_rule` says which rule a work follows (`WeatherRule`), null for none; `WorkAdvisor` has the limits and uses those of `FarmAdvisor` for spraying, harvest and field work. It is only advice, so `booking` must never refuse something because of it. `weather` depends on `booking`, never the other way round.
+- `BookingWeatherJob` looks every hour at the bookings of the next 5 days and tells both sides when the weather got worse than they know (`ServiceEventType.WEATHER`, the kind in `detail`). `booking_weather` keeps the worst weather known for a booking, so nobody is told twice, and not about what was seen while booking. These notices are no steps of a booking: read its history with `ServiceEventRepository.findSteps`, and no `BookingChangedEvent` is sent.
 - Positions of `districts` and `sub_districts` come from GeoNames. A mandal without one uses its district.
 
 ## News

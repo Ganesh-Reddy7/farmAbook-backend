@@ -44,6 +44,18 @@ public class ServiceNotices {
         save(type, null, offering, offering.getProvider().getUserId(), null);
     }
 
+    /** Tells both sides. No step of the booking, so other modules do not hear of it. */
+    public void aboutWeather(ServiceBooking booking, String kind) {
+        for (UUID recipient : List.of(booking.getFarmerId(), booking.providerId())) {
+            ServiceEvent event = new ServiceEvent();
+            event.setType(ServiceEventType.WEATHER);
+            event.setBooking(booking);
+            event.setRecipientId(recipient);
+            event.setDetail(kind);
+            eventRepository.save(event);
+        }
+    }
+
     private void save(ServiceEventType type, ServiceBooking booking, ServiceOffering offering, UUID recipient, String person) {
         ServiceEvent event = new ServiceEvent();
         event.setType(type);
@@ -82,11 +94,11 @@ public class ServiceNotices {
     private static ServiceNoticeDTO toDTO(ServiceEvent e) {
         ServiceBooking b = e.getBooking();
         if (b == null) {
-            return new ServiceNoticeDTO(e.getId(), e.getType(), null, BookingSide.PROVIDER, null,
+            return new ServiceNoticeDTO(e.getId(), e.getType(), null, BookingSide.PROVIDER, null, null,
                     e.getOffering().getType().getName().text(), null, null, e.getIsRead(), e.getCreatedAt());
         }
         return new ServiceNoticeDTO(e.getId(), e.getType(), b.getId(),
                 e.getRecipientId().equals(b.getFarmerId()) ? BookingSide.FARMER : BookingSide.PROVIDER, e.getPerson(),
-                b.getWork().getName().text(), b.getDay(), b.getStartTime(), e.getIsRead(), e.getCreatedAt());
+                e.getDetail(), b.getWork().getName().text(), b.getDay(), b.getStartTime(), e.getIsRead(), e.getCreatedAt());
     }
 }
