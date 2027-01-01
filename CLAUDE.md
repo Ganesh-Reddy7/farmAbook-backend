@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `MachineOfferFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `StorageFlowTest`, `ShopFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `CropTrendFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `MachineOfferFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `StorageFlowTest`, `ShopFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -29,6 +29,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `catalog` | Reference data: `location`, `crop` |
 | `market` | E-Market: listings, offers, samples, orders, payments, disputes, admin |
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
+| `trends` | Crop Trends: what is sown around a farmer, and how it sells |
 | `booking` | Services: farmers book drones, tractors, JCBs and more at providers nearby |
 | `exchange` | Rent & Buy: farmers rent out and sell things to each other |
 | `storage` | Cold storages and warehouses: space for months, the farmer brings the goods |
@@ -71,6 +72,15 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - `GET /api/mandi/changes?period=DAY|WEEK|MONTH` lists what rose and fell (`PricePeriod`). A change counts only markets that have a price before, for its percent too, and at least three of them unless a district is chosen; the app has the same rule for its short line. Without enough history it answers with `availableOn`.
 - `mandi_farm_crops` says which other crops a farmer can have sown to get a price (the app shows them under "My crops"). Crops named like the `crop_id` need no row.
 - Give a `mandi_commodities` row a `crop_id` only when its price is for the crop as farmers sell it (not milled rice, dal or dry chilli): the E-Market suggests prices from it through `PriceReference`.
+
+## Crop Trends (`trends`)
+
+- `GET /api/trends/crops` lists the crops sown at a place of the farmer (`AreaLevel`), `GET /api/trends/crops/{cropId}` shows one crop at all of them. The place is that of the largest land, else of the profile.
+- `source=AGRIVO` counts the crop cycles at every request, nothing is stored. To protect farmers a place needs at least 5 and a crop at least 3 of them; never send figures below that.
+- `source=GOVERNMENT` reads `government_crop_areas` (districts and larger, acres), always its newest year. It is empty until the ministry allows the use of its figures; a loader and a list of its crop names are still to be written. Never add the two sources together.
+- `crops` has some crops several times, so count and look up prices by `crop_name`, not by ID.
+- `DemandRules` works out the demand from the mandi price (`CropPriceTrends`), the MSP and the share of the year before. Much more sown than last year lowers it. It sends reasons, the app writes the sentences. Change its limits only together with `DemandRulesTest`.
+- `trends` depends on `mandi`, never the other way round.
 
 ## Weather
 

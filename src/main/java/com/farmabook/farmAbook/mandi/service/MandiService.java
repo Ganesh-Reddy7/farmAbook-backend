@@ -41,9 +41,9 @@ import java.util.stream.Stream;
 public class MandiService {
 
     /** Not every market reports every day. */
-    private static final int LATEST_DAYS = 7;
+    static final int LATEST_DAYS = 7;
     /** A single market says little about a state, but there are seldom more in a district. */
-    private static final int COMPARED_MARKETS = 3;
+    static final int COMPARED_MARKETS = 3;
 
     private final MandiPriceRepository priceRepository;
     private final MandiCommodityRepository commodityRepository;
