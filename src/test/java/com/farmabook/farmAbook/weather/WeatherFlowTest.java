@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Weather over HTTP, with a stand-in for open-meteo.com that moves a real answer to the present day.
- * Needs Postgres with the files in db/ up to 2027-01-06-weather.sql applied. Everything is rolled back.
+ * Needs Postgres with the files in db/ up to 2027-01-22-work-weather.sql applied. Everything is rolled back.
  */
 @SpringBootTest(properties = {"mandi.feed.api-key=", "diesel.feed.url=", "news.feed.enabled=false"})
 @AutoConfigureMockMvc
@@ -178,5 +178,38 @@ class WeatherFlowTest {
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(json.readTree(response.getContentAsString()).at("/response").isNull()).as("a dry week").isTrue();
         assertThat(mockMvc.perform(get("/api/weather")).andReturn().getResponse().getStatus()).isEqualTo(403);
+    }
+
+    private MockHttpServletResponse work(String work, String times) throws Exception {
+        return mockMvc.perform(get("/api/weather/work").param("work", work).param("pincode", "523357")
+                .param("times", times)
+                .header("Authorization", "Bearer " + jwtUtil.generateToken(user.toString(), Set.of("SERVICE_PROVIDER"), 5)))
+                .andReturn().getResponse();
+    }
+
+    @Test
+    void tellsWhenTheWeatherDisturbsBookedWork() throws Exception {
+        ASKED.clear();
+        var response = work("HARVESTER_PADDY", "00:00-03:00,12:00-15:00");
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        JsonNode weather = json.readTree(response.getContentAsString()).at("/response");
+        assertThat(weather.at("/rule").asText()).isEqualTo("HARVEST");
+        assertThat(weather.at("/until").asText()).isEqualTo(LocalDate.now().plusDays(9).toString());
+        assertThat(weather.at("/risks")).isNotEmpty()
+                .filteredOn(r -> r.at("/start").asText().equals("00:00:00")).as("damp at night")
+                .isNotEmpty().allMatch(r -> r.at("/kind").asText().equals("HUMID"));
+        assertThat(weather.at("/risks")).filteredOn(r -> r.at("/start").asText().equals("12:00:00"))
+                .as("dry at noon, but for one day with rain").singleElement().satisfies(r -> {
+                    assertThat(r.at("/kind").asText()).isEqualTo("RAIN");
+                    assertThat(r.at("/from").asText()).endsWith("T13:00:00");
+                });
+        // The PIN code never leaves the backend, only the rounded position
+        assertThat(ASKED).allSatisfy(uri -> assertThat(uri.getQuery()).doesNotContain("523357"));
+
+        assertThat(work("HARVESTER_PADDY", "noon").getStatus()).isEqualTo(409);
+        assertThat(work("NO_SUCH_WORK", "08:00-10:00").getStatus()).isEqualTo(404);
+        assertThat(db.createNativeQuery("SELECT code FROM service_works WHERE weather_rule IS NULL").getResultList())
+                .as("every work has a rule").isEmpty();
+        assertThat(mockMvc.perform(get("/api/weather/work")).andReturn().getResponse().getStatus()).isEqualTo(403);
     }
 }

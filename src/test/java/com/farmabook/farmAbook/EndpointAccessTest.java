@@ -48,7 +48,8 @@ class EndpointAccessTest {
             "StorageController.search",
             "UserController.login",
             "UserController.registerUser",
-            "WeatherController.getHeavyRain");
+            "WeatherController.getHeavyRain",
+            "WeatherController.getWorkWeather");
 
     @Test
     void everyEndpointLooksAtTheUserOrARole() throws Exception {

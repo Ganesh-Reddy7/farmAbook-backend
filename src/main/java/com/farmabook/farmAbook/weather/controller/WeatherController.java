@@ -4,7 +4,9 @@ import com.farmabook.farmAbook.common.dto.ApiResponse;
 import com.farmabook.farmAbook.common.util.ApiResponseUtil;
 import com.farmabook.farmAbook.weather.dto.HeavyRainDTO;
 import com.farmabook.farmAbook.weather.dto.WeatherDTO;
+import com.farmabook.farmAbook.weather.dto.WorkWeatherDTO;
 import com.farmabook.farmAbook.weather.service.WeatherService;
+import com.farmabook.farmAbook.weather.service.WorkWeatherService;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,9 +22,11 @@ import java.util.UUID;
 public class WeatherController {
 
     private final WeatherService weatherService;
+    private final WorkWeatherService workWeatherService;
 
-    public WeatherController(WeatherService weatherService) {
+    public WeatherController(WeatherService weatherService, WorkWeatherService workWeatherService) {
         this.weatherService = weatherService;
+        this.workWeatherService = workWeatherService;
     }
 
     /** Weather and advice for a mandal or district, or for where the farmer lives. */
@@ -32,6 +36,18 @@ public class WeatherController {
             @RequestParam(required = false) UUID districtId) {
         return ApiResponseUtil.success("Weather fetched successfully",
                 weatherService.getWeather(userId, subDistrictId, districtId));
+    }
+
+    /**
+     * When the weather at a PIN code disturbs the work of a service, for bookings. Needs a login, but the answer is the
+     * same for everybody.
+     *
+     * @param times times of the day, such as "06:00-08:00,16:00-18:00"
+     */
+    @GetMapping("/work")
+    public ResponseEntity<ApiResponse<WorkWeatherDTO>> getWorkWeather(
+            @RequestParam String work, @RequestParam String pincode, @RequestParam String times) {
+        return ApiResponseUtil.success("Weather checked", workWeatherService.getWorkWeather(work, pincode, times));
     }
 
     /**

@@ -1,13 +1,16 @@
 package com.farmabook.farmAbook.weather.service;
 
+import com.farmabook.farmAbook.booking.enums.WeatherRule;
 import com.farmabook.farmAbook.weather.dto.HeavyRainDTO;
 import com.farmabook.farmAbook.weather.dto.WeatherDTO.*;
+import com.farmabook.farmAbook.weather.dto.WorkWeatherDTO;
 import com.farmabook.farmAbook.weather.enums.*;
 
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.function.UnaryOperator;
 
@@ -158,5 +161,70 @@ class FarmAdvisorTest {
         rain(TODAY.atTime(2, 0), 8, 10); // almost over at half past five
         assertThat(FarmAdvisor.heavyRain(forecast(), EARLY).date()).isEqualTo(TODAY.plusDays(1));
         assertThat(FarmAdvisor.heavyRain(forecast(), TODAY.atTime(0, 30)).date()).isEqualTo(TODAY);
+    }
+
+    private Optional<WorkWeatherDTO.Risk> risk(WeatherRule rule, boolean people, int day, int from, int until) {
+        return WorkAdvisor.riskOf(forecast(), rule, people, TODAY.plusDays(day), LocalTime.of(from, 0),
+                LocalTime.of(until, 0), EARLY);
+    }
+
+    private WorkRisk kind(WeatherRule rule, int from, int until) {
+        return risk(rule, false, 1, from, until).map(WorkWeatherDTO.Risk::kind).orElse(null);
+    }
+
+    @Test
+    void goodWeatherDisturbsNoBookedWork() {
+        for (WeatherRule rule : WeatherRule.values()) {
+            assertThat(risk(rule, true, 1, 8, 12)).as(rule.name()).isEmpty();
+        }
+        assertThat(risk(WeatherRule.SPRAYING, false, 20, 8, 12)).as("after the forecast").isEmpty();
+    }
+
+    @Test
+    void rainDisturbsWorkDifferently() {
+        rain(TODAY.plusDays(1).atTime(12, 0), 2, 1);
+        var spray = risk(WeatherRule.SPRAYING, false, 1, 8, 10).orElseThrow();
+        assertThat(spray.kind()).as("washes it off soon after").isEqualTo(WorkRisk.RAIN);
+        assertThat(spray.from()).isEqualTo(TODAY.plusDays(1).atTime(12, 0));
+        assertThat(spray.value()).isEqualTo(1);
+        assertThat(spray.sure()).isTrue();
+        assertThat(kind(WeatherRule.SPRAYING, 6, 8)).isNull();
+        assertThat(kind(WeatherRule.HARVEST, 15, 17)).as("the crop is still wet").isEqualTo(WorkRisk.RAIN);
+        assertThat(kind(WeatherRule.SOIL, 8, 10)).isNull();
+        assertThat(kind(WeatherRule.GOODS, 11, 13)).isEqualTo(WorkRisk.RAIN);
+        assertThat(kind(WeatherRule.OUTDOOR, 11, 13)).isEqualTo(WorkRisk.RAIN);
+        assertThat(kind(WeatherRule.PLANTING, 11, 14)).as("a little rain is fine").isNull();
+        assertThat(kind(WeatherRule.MACHINE, 11, 14)).isNull();
+    }
+
+    @Test
+    void heavyRainDisturbsEverythingAndLeavesWetSoil() {
+        rain(TODAY.plusDays(1).atTime(4, 0), 3, 8);
+        assertThat(kind(WeatherRule.PLANTING, 6, 8)).isEqualTo(WorkRisk.HEAVY_RAIN);
+        assertThat(kind(WeatherRule.MACHINE, 6, 8)).isEqualTo(WorkRisk.HEAVY_RAIN);
+        assertThat(kind(WeatherRule.SOIL, 10, 12)).isEqualTo(WorkRisk.WET_SOIL);
+        assertThat(kind(WeatherRule.GOODS, 10, 12)).isNull();
+        LocalDateTime noon = TODAY.plusDays(1).atTime(12, 0);
+        hours.put(noon, new Hour(noon, 28, 80, 70, 1, 90, 20, 50, Sky.STORM, true));
+        assertThat(kind(WeatherRule.MACHINE, 11, 14)).isEqualTo(WorkRisk.STORM);
+    }
+
+    @Test
+    void windHeatAndDampAirCountFromHalfOfTheTime() {
+        LocalDate day = TODAY.plusDays(1);
+        hour(day.atTime(8, 0), 28, 85, 0, 0, 25);
+        assertThat(kind(WeatherRule.SPRAYING, 8, 11)).isNull();
+        assertThat(kind(WeatherRule.SPRAYING, 8, 10)).isEqualTo(WorkRisk.WIND);
+        assertThat(kind(WeatherRule.FLYING, 8, 10)).isEqualTo(WorkRisk.WIND);
+        assertThat(kind(WeatherRule.HARVEST, 8, 10)).isEqualTo(WorkRisk.HUMID);
+        for (int h = 12; h < 16; h++) hour(day.atTime(h, 0), 41, 30, 0, 0, 5);
+        assertThat(kind(WeatherRule.OUTDOOR, 12, 16)).as("a machine").isNull();
+        assertThat(risk(WeatherRule.OUTDOOR, true, 1, 12, 16).orElseThrow().value()).isEqualTo(41);
+    }
+
+    @Test
+    void farDaysAreNotSure() {
+        rain(TODAY.plusDays(8).atTime(8, 0), 4, 2);
+        assertThat(risk(WeatherRule.GOODS, false, 8, 8, 10).orElseThrow().sure()).isFalse();
     }
 }

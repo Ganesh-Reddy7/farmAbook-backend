@@ -135,7 +135,7 @@ public class BookingQueryService {
         String phone = side == BookingSide.FARMER ? provider.getPhone() : b.getFarmerPhone();
         return new BookingDTO(b.getId(), b.getBookingNo(), side, b.getOffering().getId(),
                 b.getOffering().getType().getCode(), b.getOffering().getType().getName().text(),
-                b.getWork().getName().text(), b.getWork().getUnit(),
+                b.getWork().getCode(), b.getWork().getName().text(), b.getWork().getUnit(),
                 side == BookingSide.FARMER ? provider.getName() : b.getFarmerName(), contact ? phone : null,
                 b.getDay(), b.getDays(), b.getWorkers(), b.getStartTime(), b.getEndTime(), b.getPincode().getPincode(), b.getPlace(),
                 b.getPincode().getDistrict(), ServiceSearch.kilometres(b.getPincode().distanceTo(provider.getBase())),

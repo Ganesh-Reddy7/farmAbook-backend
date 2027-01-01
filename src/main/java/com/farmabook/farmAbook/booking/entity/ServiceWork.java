@@ -2,6 +2,7 @@ package com.farmabook.farmAbook.booking.entity;
 
 import com.farmabook.farmAbook.common.entity.LocalText;
 import com.farmabook.farmAbook.booking.enums.PriceUnit;
+import com.farmabook.farmAbook.booking.enums.WeatherRule;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -34,6 +35,10 @@ public class ServiceWork {
 
     @Enumerated(EnumType.STRING)
     private PriceUnit unit;
+
+    /** Null when the weather does not matter. */
+    @Enumerated(EnumType.STRING)
+    private WeatherRule weatherRule;
 
     private Short position;
 

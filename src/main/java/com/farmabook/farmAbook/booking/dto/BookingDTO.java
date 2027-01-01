@@ -22,6 +22,7 @@ public record BookingDTO(
         UUID offeringId,
         String typeCode,
         String typeName,
+        String workCode,
         String workName,
         PriceUnit unit,
         String person,

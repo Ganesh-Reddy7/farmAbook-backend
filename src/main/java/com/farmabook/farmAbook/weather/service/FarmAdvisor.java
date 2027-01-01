@@ -68,7 +68,7 @@ final class FarmAdvisor {
         return hour.isBefore(time) ? hour.plusHours(1) : hour;
     }
 
-    private static Optional<WorkBlocker> blockerOf(Forecast forecast, Hour hour, FarmWork work) {
+    static Optional<WorkBlocker> blockerOf(Forecast forecast, Hour hour, FarmWork work) {
         LocalDateTime t = hour.time();
         return Optional.ofNullable(switch (work) {
             case SPRAYING -> {
