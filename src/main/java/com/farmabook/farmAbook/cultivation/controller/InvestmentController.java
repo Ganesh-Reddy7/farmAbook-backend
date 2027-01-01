@@ -89,6 +89,24 @@ public class InvestmentController {
                 investmentService.getInvestmentsOfDeal(userId, dealId));
     }
 
+    /** Of a storage, one per crop. Empty when it was not added yet. */
+    @GetMapping("/of-storage/{bookingId}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsOfStorage(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID bookingId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsOfStorage(userId, bookingId));
+    }
+
+    /** Of an order of a shop, one per crop. Empty when it was not added yet. */
+    @GetMapping("/of-shop-order/{orderId}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsOfShopOrder(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID orderId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsOfShopOrder(userId, orderId));
+    }
+
     @DeleteMapping("/{investmentId}")
     public ResponseEntity<ApiResponse<Void>> deleteInvestment(
             @AuthenticationPrincipal UUID userId,

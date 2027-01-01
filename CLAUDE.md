@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `MachineOfferFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `MachineOfferFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `StorageFlowTest`, `ShopFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -31,6 +31,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `mandi` | Daily mandi prices: feed import, overview, trend, followed commodities |
 | `booking` | Services: farmers book drones, tractors, JCBs and more at providers nearby |
 | `exchange` | Rent & Buy: farmers rent out and sell things to each other |
+| `storage` | Cold storages and warehouses: space for months, the farmer brings the goods |
+| `shop` | Agri input shops: seeds, fertilizers, pesticides, tools, tractors and more |
 | `loan`, `tractor` | One feature each |
 | `weather` | Forecast of a place and what it means for farm work |
 | `news` | Farming news of publishers' feeds, sorted by topic and crop |
@@ -117,6 +119,26 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - A tractor or equipment is offered with `POST /api/tractor-offers` (always one piece); `tractor_offers` connects it to its item. While it is rented out (`MachineRents`) it cannot be planned for jobs and takes no bookings, and planned work blocks accepting a rent. A sold tractor becomes inactive, sold equipment is hidden; their records stay.
 - A finished rent can become one return (`TractorActivity.dealId`) for the owner of the machine, and investments (`Investment.dealId`, also split) for the farmer who rented. As with bookings, whether it was paid is only taken over when adding.
 - It depends only on `catalog`, `farmer`, `identity` and `common`. `PageDTO` and `LocalText` are in `common`, shared with `booking`.
+
+## Storage (`storage`)
+
+- Owners offer cold storages, warehouses and onion sheds; a new kind is only a row in `storage_types` (names in en, te, hi). Role `STORAGE_OWNER`, chosen at the registration or given when a farmer adds a storage.
+- Farmers see a `Storage` only when an admin approved its licence. Another licence number or kind needs a new approval, price and space do not. The photo of the licence is deleted with the decision.
+- Space is in quintals and time in months. Every step takes the lock of the storage first, and the space must be free on every day of the time. Accepted and stored goods take space, requests do not. Goods that stay too long still take theirs.
+- requested, accepted, stored (what the owner weighed counts), completed. A part can be taken out before, which frees its space at once. The farmer can ask for more months, and the owner allows it if there is space.
+- The rent is per quintal and started month, and loading is paid once. What the backend proposes at the end can be changed by the owner. Farmers pay the owner directly.
+- The job closes requests without an answer and accepted goods that were not brought within 14 days, and reminds both sides before the time ends and when it is late.
+- `cultivation` depends on `storage` and `shop`, never the other way round (`Investment.storageBookingId`, `Investment.shopOrderId`, also split).
+
+## Shops (`shop`)
+
+- One module for all kinds of agri input shops. A kind of goods is only a row in `shop_categories` (names in en, te, hi), which says which licence it needs, whether it has an expiry date, whether it is poison, and whether farmers ask for the price (`by_enquiry`, such as tractors). A new kind needs no code. Role `SHOP_OWNER`.
+- An admin checks licences, not products. Every shop needs `BUSINESS`; seeds, fertilizers and pesticides need their own by law. A product is only seen while its licence is approved and not over. The photo of a licence is deleted with the decision.
+- The price must not be above the MRP. Expired goods are hidden at once. A pesticide needs its CIB registration number and the colour of its label; keep both, and the warning in the app.
+- An order is from one shop. The amount the farmer saw is sent along, and the order is refused when it is no longer right. Accepting takes nothing: the stock is taken with the order and put back when it is declined, cancelled or expired. Move stock only after all checks.
+- placed, accepted, ready (or on the way), completed. The farmer collects it, or the shop delivers within its distance. Farmers pay the shop directly.
+- Goods sold by enquiry have no order button: the farmer asks (loan, old one in exchange), the shop tells a price that is valid until a day, and the farmer orders at this price.
+- Farmers can report a product; an admin keeps, removes or restores it.
 
 ## Booked tractor work
 

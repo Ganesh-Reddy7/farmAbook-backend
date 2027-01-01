@@ -15,6 +15,8 @@ import com.farmabook.farmAbook.cultivation.repository.WorkerRepository;
 import com.farmabook.farmAbook.cultivation.service.CropCycleTotalsService;
 import com.farmabook.farmAbook.cultivation.service.InvestmentService;
 import com.farmabook.farmAbook.exchange.service.DealQueryService;
+import com.farmabook.farmAbook.shop.service.ShopOrderQueryService;
+import com.farmabook.farmAbook.storage.service.StorageBookingQueryService;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
 import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.land.entity.Parcel;
@@ -58,6 +60,8 @@ class InvestmentPaymentApiTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private DealQueryService dealQueryService;
+    @MockitoBean private StorageBookingQueryService storageBookingQueryService;
+    @MockitoBean private ShopOrderQueryService shopOrderQueryService;
     @MockitoBean private FarmerRepository farmerRepository;
     @MockitoBean private InvestmentRepository investmentRepository;
     @MockitoBean private WorkerRepository workerRepository;

@@ -17,4 +17,6 @@ public class InvestmentCreateRequestDTO {
     private boolean paid; // optional, false when left out
     private UUID bookingId; // the finished service booking it is the cost of, optional
     private UUID dealId; // the finished rent of Rent & Buy it is the cost of, optional
+    private UUID storageBookingId; // the finished storage booking it is the cost of, optional
+    private UUID shopOrderId; // the finished order of a shop it is the cost of, optional
 }

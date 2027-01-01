@@ -61,6 +61,14 @@ public class Investment {
     @Column(name = "deal_id")
     private UUID dealId;
 
+    /** The finished storage booking it is the cost of, or null. */
+    @Column(name = "storage_booking_id")
+    private UUID storageBookingId;
+
+    /** The finished order of a shop it is the cost of, or null. */
+    @Column(name = "shop_order_id")
+    private UUID shopOrderId;
+
     @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Worker> workers = new ArrayList<>();
 

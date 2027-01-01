@@ -21,4 +21,6 @@ public class InvestmentDTO {
     private  Season season;
     private UUID bookingId; // null unless it is the cost of a booked service
     private UUID dealId; // null unless it is a rent paid in Rent & Buy
+    private UUID storageBookingId; // null unless it is the cost of a storage
+    private UUID shopOrderId; // null unless it was bought in a shop
 }
