@@ -11,7 +11,7 @@
 
 - Start database: `docker compose up -d postgres`
 - Compile (no database needed): `mvn clean compile`
-- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `CropTrendFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `MachineOfferFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `StorageFlowTest`, `ShopFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
+- Test: `mvn test` (`FarmAbookApplicationTests`, `MarketFlowTest`, `MandiFlowTest`, `CropTrendFlowTest`, `TractorEquipmentFlowTest`, `TractorFuelFlowTest`, `TractorBookingFlowTest`, `MachineOfferFlowTest`, `ServiceBookingFlowTest`, `ExchangeFlowTest`, `LivestockFlowTest`, `StorageFlowTest`, `ShopFlowTest`, `WeatherFlowTest` and `NewsFlowTest` need Postgres running with all files in `db/` applied; the other tests do not)
 - Single test: `mvn test -Dtest=ClassName#method`
 - Run: `mvn spring-boot:run` (port 8080, Swagger at `/swagger-ui.html`)
 
@@ -32,6 +32,7 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 | `trends` | Crop Trends: what is sown around a farmer, and how it sells |
 | `booking` | Services: farmers book drones, tractors, JCBs and more at providers nearby |
 | `exchange` | Rent & Buy: farmers rent out and sell things to each other |
+| `livestock` | Cows, buffaloes, oxen, goats, hens and more: for sale, and what people want to buy |
 | `storage` | Cold storages and warehouses: space for months, the farmer brings the goods |
 | `shop` | Agri input shops: seeds, fertilizers, pesticides, tools, tractors and more |
 | `loan`, `tractor` | One feature each |
@@ -131,6 +132,18 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - A tractor or equipment is offered with `POST /api/tractor-offers` (always one piece); `tractor_offers` connects it to its item. While it is rented out (`MachineRents`) it cannot be planned for jobs and takes no bookings, and planned work blocks accepting a rent. A sold tractor becomes inactive, sold equipment is hidden; their records stay.
 - A finished rent can become one return (`TractorActivity.dealId`) for the owner of the machine, and investments (`Investment.dealId`, also split) for the farmer who rented. As with bookings, whether it was paid is only taken over when adding.
 - It depends only on `catalog`, `farmer`, `identity` and `common`. `PageDTO` and `LocalText` are in `common`, shared with `booking`.
+
+## Livestock (`livestock`)
+
+- Everybody but inspectors sells and buys animals, not only farmers. A kind or breed is only a row in `livestock_kinds` or `livestock_breeds` (names in en, te, hi). The flags of a kind (`gives_milk`, `does_work`, `is_poultry`, `has_tag`, `fixed_sex`) say what the form asks for, so a new one needs no code.
+- `LivestockAnimal` is for sale, `LivestockWanted` is what somebody wants to buy; both are a `Listing` with the same rules (`ListingRules`). They appear at once and are shown for 30 days; the owner is told 3 days before and can renew them.
+- A pair is two animals with one price (`PriceFor.ALL`), sold only as a whole.
+- A request comes from a buyer, or from a seller who answers a wanted post (`by_seller`); the other side answers within 48 hours. Several buyers can be accepted, as they want to see the animal first. Accepting takes nothing; only marking as sold takes the animals off and closes the requests that no longer fit. Accepted requests end after 14 days.
+- Every step takes `LivestockLock` first: the row of the animal is the only lock for it and all its requests.
+- Phones, the exact place and the ear tag number are only sent once a request was accepted. Agrivo takes no money.
+- All details are what the seller says; the app must say so. Cattle and buffaloes are only for farming, milk and rearing (`rearing_only`), and the seller confirms it (`confirmed`). Never add wild animals or sale for slaughter.
+- Users can report animals and posts; an admin keeps, removes or restores them (`LivestockAdminService`).
+- `livestock_events` is the history of a request and the notices in one. It depends only on `catalog`, `identity` and `common`.
 
 ## Storage (`storage`)
 
