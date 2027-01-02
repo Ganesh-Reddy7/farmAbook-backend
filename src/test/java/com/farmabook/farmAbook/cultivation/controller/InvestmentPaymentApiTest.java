@@ -15,6 +15,7 @@ import com.farmabook.farmAbook.cultivation.repository.WorkerRepository;
 import com.farmabook.farmAbook.cultivation.service.CropCycleTotalsService;
 import com.farmabook.farmAbook.cultivation.service.InvestmentService;
 import com.farmabook.farmAbook.exchange.service.DealQueryService;
+import com.farmabook.farmAbook.livestock.service.RequestQueryService;
 import com.farmabook.farmAbook.shop.service.ShopOrderQueryService;
 import com.farmabook.farmAbook.storage.service.StorageBookingQueryService;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
@@ -62,6 +63,7 @@ class InvestmentPaymentApiTest {
     @MockitoBean private DealQueryService dealQueryService;
     @MockitoBean private StorageBookingQueryService storageBookingQueryService;
     @MockitoBean private ShopOrderQueryService shopOrderQueryService;
+    @MockitoBean private RequestQueryService livestockRequestQueryService;
     @MockitoBean private FarmerRepository farmerRepository;
     @MockitoBean private InvestmentRepository investmentRepository;
     @MockitoBean private WorkerRepository workerRepository;

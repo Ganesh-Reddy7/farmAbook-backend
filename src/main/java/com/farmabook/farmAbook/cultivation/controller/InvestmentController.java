@@ -107,6 +107,15 @@ public class InvestmentController {
                 investmentService.getInvestmentsOfShopOrder(userId, orderId));
     }
 
+    /** Of a bought animal, one per crop. Empty when it was not added yet. */
+    @GetMapping("/of-livestock/{requestId}")
+    public ResponseEntity<ApiResponse<List<InvestmentDTO>>> getInvestmentsOfLivestock(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID requestId) {
+        return ApiResponseUtil.success(HttpStatus.OK, "Investments fetched successfully",
+                investmentService.getInvestmentsOfLivestock(userId, requestId));
+    }
+
     @DeleteMapping("/{investmentId}")
     public ResponseEntity<ApiResponse<Void>> deleteInvestment(
             @AuthenticationPrincipal UUID userId,

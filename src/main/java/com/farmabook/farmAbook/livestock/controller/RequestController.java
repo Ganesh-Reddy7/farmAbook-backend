@@ -7,12 +7,14 @@ import com.farmabook.farmAbook.livestock.dto.LivestockNoticeDTO;
 import com.farmabook.farmAbook.livestock.dto.LivestockSummaryDTO;
 import com.farmabook.farmAbook.livestock.dto.NewLivestockNoticesDTO;
 import com.farmabook.farmAbook.livestock.dto.NoteDTO;
+import com.farmabook.farmAbook.livestock.dto.RatingRequestDTO;
 import com.farmabook.farmAbook.livestock.dto.RequestDTO;
 import com.farmabook.farmAbook.livestock.dto.RequestDetailDTO;
 import com.farmabook.farmAbook.livestock.dto.SoldDTO;
 import com.farmabook.farmAbook.livestock.enums.RequestSide;
 import com.farmabook.farmAbook.livestock.enums.RequestStatus;
 import com.farmabook.farmAbook.livestock.service.LivestockNotices;
+import com.farmabook.farmAbook.livestock.service.RatingService;
 import com.farmabook.farmAbook.livestock.service.RequestQueryService;
 import com.farmabook.farmAbook.livestock.service.RequestService;
 
@@ -39,10 +41,13 @@ public class RequestController {
 
     private final RequestService requestService;
     private final RequestQueryService queryService;
+    private final RatingService ratingService;
     private final LivestockNotices notices;
 
-    public RequestController(RequestService requestService, RequestQueryService queryService, LivestockNotices notices) {
+    public RequestController(RequestService requestService, RequestQueryService queryService, RatingService ratingService,
+                             LivestockNotices notices) {
         this.requestService = requestService;
+        this.ratingService = ratingService;
         this.queryService = queryService;
         this.notices = notices;
     }
@@ -85,6 +90,14 @@ public class RequestController {
             @AuthenticationPrincipal UUID userId, @PathVariable UUID requestId, @RequestBody @Valid SoldDTO dto) {
         requestService.sold(userId, requestId, dto);
         return ApiResponseUtil.success("Marked as sold", null);
+    }
+
+    /** Once by each side, after it was sold. */
+    @PostMapping("/requests/{requestId}/rating")
+    public ResponseEntity<ApiResponse<Void>> rate(
+            @AuthenticationPrincipal UUID userId, @PathVariable UUID requestId, @RequestBody @Valid RatingRequestDTO dto) {
+        ratingService.rate(userId, requestId, dto);
+        return ApiResponseUtil.success("Rating saved", null);
     }
 
     @GetMapping("/summary")

@@ -13,7 +13,8 @@ import java.util.UUID;
 
 /**
  * One cost for several crops. It can be the cost of one of these, all finished: {@code bookingId} of a service,
- * {@code dealId} of a rent in Rent & Buy, {@code storageBookingId} of a storage or {@code shopOrderId} of a shop.
+ * {@code dealId} of a rent in Rent & Buy, {@code storageBookingId} of a storage, {@code shopOrderId} of a shop
+ * or {@code livestockRequestId} of a bought animal.
  */
 public record InvestmentSplitRequestDTO(
         @Size(max = 255) String description,
@@ -23,6 +24,7 @@ public record InvestmentSplitRequestDTO(
         UUID dealId,
         UUID storageBookingId,
         UUID shopOrderId,
+        UUID livestockRequestId,
         @NotNull @Size(min = 2, max = 20, message = "Choose 2 to 20 crops") List<@Valid @NotNull Share> shares) {
 
     public record Share(

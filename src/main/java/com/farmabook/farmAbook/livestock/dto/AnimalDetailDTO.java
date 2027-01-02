@@ -27,6 +27,7 @@ public record AnimalDetailDTO(
         String description,
         boolean rearingOnly,
         String ownerName,
+        RatingsDTO ownerRatings,
         List<UUID> photoIds,
         UUID myRequestId,
         String pincode,

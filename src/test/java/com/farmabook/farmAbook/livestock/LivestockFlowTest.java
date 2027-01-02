@@ -1,8 +1,16 @@
 package com.farmabook.farmAbook.livestock;
 
+import com.farmabook.farmAbook.catalog.crop.entity.CropMetaData;
 import com.farmabook.farmAbook.common.security.JwtUtil;
+import com.farmabook.farmAbook.common.util.FinancialYear;
+import com.farmabook.farmAbook.cultivation.entity.ParcelCropCycle;
+import com.farmabook.farmAbook.cultivation.enums.Season;
+import com.farmabook.farmAbook.farmer.entity.Farmer;
+import com.farmabook.farmAbook.farmer.repository.FarmerRepository;
 import com.farmabook.farmAbook.identity.entity.User;
+import com.farmabook.farmAbook.identity.repository.UserRepository;
 import com.farmabook.farmAbook.identity.service.UserService;
+import com.farmabook.farmAbook.land.entity.Parcel;
 import com.farmabook.farmAbook.livestock.service.LivestockEndService;
 import com.farmabook.farmAbook.livestock.service.LivestockJob;
 import com.farmabook.farmAbook.livestock.service.RequestService;
@@ -34,7 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Selling and looking for animals, over HTTP.
- * Needs Postgres with the files in db/ up to 2027-01-25-livestock.sql applied. Everything is rolled back.
+ * Needs Postgres with the files in db/ up to 2027-01-26-livestock-ratings.sql applied. Everything is rolled back.
  */
 @SpringBootTest(properties = {"mandi.feed.api-key=", "news.feed.enabled=false", "diesel.feed.url=", "pincode.api.url="})
 @AutoConfigureMockMvc
@@ -51,6 +59,8 @@ class LivestockFlowTest {
     @Autowired private JwtUtil jwtUtil;
     @Autowired private EntityManager db;
     @Autowired private UserService userService;
+    @Autowired private UserRepository userRepository;
+    @Autowired private FarmerRepository farmerRepository;
     @Autowired private LivestockJob job;
     @Autowired private LivestockEndService endService;
     @Autowired private RequestService requestService;
@@ -281,6 +291,82 @@ class LivestockFlowTest {
     }
 
     @Test
+    void bothRateEachOtherAfterTheSale() throws Exception {
+        String animal = sell(buffalo());
+        String request = ask(buyer, animal, Map.of("quantity", 1));
+        step(seller, request, "accept", null);
+        String rating = "/requests/" + request + "/rating";
+        refused(409, buyer, "POST", rating, Map.of("stars", 5));
+        step(seller, request, "sold", Map.of("amount", 82000));
+        refused(404, other, "POST", rating, Map.of("stars", 5));
+        refused(400, buyer, "POST", rating, Map.of("stars", 6));
+        assertThat(detail(buyer, request).at("/rated").asBoolean()).isFalse();
+        assertThat(detail(buyer, request).at("/personRatings/average").isNull()).isTrue();
+
+        step(buyer, request, "rating", Map.of("stars", 4, "comment", "Gives the milk as written"));
+        refused(409, buyer, "POST", rating, Map.of("stars", 5));
+        JsonNode ofBuyer = detail(buyer, request);
+        assertThat(ofBuyer.at("/rated").asBoolean()).isTrue();
+        assertThat(ofBuyer.at("/personRatings/average").asDouble()).isEqualTo(4);
+        assertThat(ofBuyer.at("/steps").findValuesAsText("type")).containsExactly("REQUESTED", "ACCEPTED", "SOLD");
+        assertThat(detail(seller, request).at("/rated").asBoolean()).isFalse();
+        assertThat(detail(seller, request).at("/personRatings/count").asInt()).isZero();
+        step(seller, request, "rating", Map.of("stars", 5));
+        assertThat(notices(seller)).contains("RATED");
+        assertThat(notices(buyer)).contains("RATED");
+
+        // Others see it with the next animal
+        JsonNode next = ok(other, "GET", "/animals/" + sell(buffalo()), null).at("/ownerRatings");
+        assertThat(next.at("/count").asInt()).isEqualTo(1);
+        assertThat(next.at("/reviews/0/comment").asText()).isEqualTo("Gives the milk as written");
+        assertThat(next.at("/reviews/0/name").asText()).isEqualTo("Buyer");
+    }
+
+    @Test
+    void aFarmerAddsABoughtAnimalToTheInvestments() throws Exception {
+        String request = ask(other, sell(buffalo()), Map.of("quantity", 1));
+        step(seller, request, "accept", null);
+        String invest = "/api/investments?amount=82000";
+        Map<String, Object> cost = Map.of("cycleId", sownCrop(other), "livestockRequestId", request,
+                "date", TODAY.toString(), "paid", true);
+        refused(409, other, "POST", invest, cost);
+        step(seller, request, "sold", Map.of("amount", 82000));
+        refused(409, seller, "POST", invest, with(cost, "cycleId", sownCrop(seller)));
+        ok(other, "POST", invest, cost);
+        refused(409, other, "POST", invest, cost);
+        JsonNode added = ok(other, "GET", "/api/investments/of-livestock/" + request, null);
+        assertThat(added).hasSize(1);
+        assertThat(added.at("/0/livestockRequestId").asText()).isEqualTo(request);
+        assertThat(ok(seller, "GET", "/api/investments/of-livestock/" + request, null)).isEmpty();
+
+        // After removing it, it can be split over two crops
+        ok(other, "DELETE", "/api/investments/" + added.at("/0/investmentId").asText(), null);
+        List<Map<String, Object>> shares = List.of(Map.of("cycleId", sownCrop(other), "amount", 50000),
+                Map.of("cycleId", sownCrop(other), "amount", 32000));
+        ok(other, "POST", "/api/investments/split", Map.of("livestockRequestId", request, "date", TODAY.toString(),
+                "paid", true, "shares", shares));
+        assertThat(ok(other, "GET", "/api/investments/of-livestock/" + request, null)).hasSize(2);
+    }
+
+    private UUID sownCrop(UUID farmer) {
+        Farmer owner = farmerRepository.findByUser_UserId(farmer).orElseGet(() -> {
+            Farmer profile = new Farmer();
+            profile.setUser(userRepository.findByUserId(farmer).orElseThrow());
+            return farmerRepository.saveAndFlush(profile);
+        });
+        Parcel parcel = new Parcel();
+        parcel.setFarmer(owner);
+        db.persist(parcel);
+        ParcelCropCycle cycle = new ParcelCropCycle();
+        cycle.setParcel(parcel);
+        cycle.setCrop(db.createQuery("from CropMetaData", CropMetaData.class).setMaxResults(1).getSingleResult());
+        cycle.setYear(FinancialYear.of(TODAY).startYear());
+        cycle.setSeason(Season.KHARIF);
+        db.persist(cycle);
+        return cycle.getCycleId();
+    }
+
+    @Test
     void partOfAGroupCanBeSold() throws Exception {
         String hens = sell(hens());
         refused(409, buyer, "POST", "/animals/" + hens + "/requests", Map.of("quantity", 21));
@@ -453,7 +539,7 @@ class LivestockFlowTest {
 
     private MockHttpServletResponse send(UUID as, String method, String path, Object body) throws Exception {
         db.flush();
-        var request = request(HttpMethod.valueOf(method), "/api/livestock" + path)
+        var request = request(HttpMethod.valueOf(method), path.startsWith("/api/") ? path : "/api/livestock" + path)
                 .header("Authorization", "Bearer " + jwtUtil.generateToken(as.toString(),
                         Set.of(as.equals(admin) ? "ADMIN" : as.equals(buyer) ? "BUYER" : "FARMER"), 5))
                 .contentType(MediaType.APPLICATION_JSON);

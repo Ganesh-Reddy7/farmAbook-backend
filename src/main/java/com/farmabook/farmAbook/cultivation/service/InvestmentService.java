@@ -18,6 +18,7 @@ import com.farmabook.farmAbook.cultivation.repository.InvestmentRepository;
 import com.farmabook.farmAbook.cultivation.repository.ParcelCropCycleRepository;
 import com.farmabook.farmAbook.cultivation.repository.WorkerRepository;
 import com.farmabook.farmAbook.exchange.service.DealQueryService;
+import com.farmabook.farmAbook.livestock.service.RequestQueryService;
 import com.farmabook.farmAbook.shop.service.ShopOrderQueryService;
 import com.farmabook.farmAbook.storage.service.StorageBookingQueryService;
 import com.farmabook.farmAbook.farmer.entity.Farmer;
@@ -49,6 +50,7 @@ public class InvestmentService {
     @Autowired private DealQueryService dealQueryService;
     @Autowired private StorageBookingQueryService storageBookingQueryService;
     @Autowired private ShopOrderQueryService shopOrderQueryService;
+    @Autowired private RequestQueryService livestockRequestQueryService;
 
     // ---- Create investment without workers ----
     @Transactional
@@ -59,12 +61,14 @@ public class InvestmentService {
         if (dto.getDealId() != null) requireNewRent(userId, dto.getDealId());
         if (dto.getStorageBookingId() != null) requireNewStorage(userId, dto.getStorageBookingId());
         if (dto.getShopOrderId() != null) requireNewPurchase(userId, dto.getShopOrderId());
+        if (dto.getLivestockRequestId() != null) requireNewAnimal(userId, dto.getLivestockRequestId());
 
         Investment investment = new Investment();
         investment.setBookingId(dto.getBookingId());
         investment.setDealId(dto.getDealId());
         investment.setStorageBookingId(dto.getStorageBookingId());
         investment.setShopOrderId(dto.getShopOrderId());
+        investment.setLivestockRequestId(dto.getLivestockRequestId());
         investment.setAmount(amount);
         investment.setRemainingAmount(dto.isPaid() ? 0.0 : amount);
         investment.setDescription(dto.getDescription());
@@ -91,6 +95,7 @@ public class InvestmentService {
         if (dto.dealId() != null) requireNewRent(userId, dto.dealId());
         if (dto.storageBookingId() != null) requireNewStorage(userId, dto.storageBookingId());
         if (dto.shopOrderId() != null) requireNewPurchase(userId, dto.shopOrderId());
+        if (dto.livestockRequestId() != null) requireNewAnimal(userId, dto.livestockRequestId());
 
         List<InvestmentDTO> created = new ArrayList<>();
         for (InvestmentSplitRequestDTO.Share share : dto.shares()) {
@@ -102,6 +107,7 @@ public class InvestmentService {
             investment.setDealId(dto.dealId());
             investment.setStorageBookingId(dto.storageBookingId());
             investment.setShopOrderId(dto.shopOrderId());
+            investment.setLivestockRequestId(dto.livestockRequestId());
             investment.setAmount(amount);
             investment.setRemainingAmount(dto.paid() ? 0.0 : amount);
             investment.setDescription(dto.description());
@@ -199,6 +205,13 @@ public class InvestmentService {
     @Transactional(readOnly = true)
     public List<InvestmentDTO> getInvestmentsOfShopOrder(UUID userId, UUID orderId) {
         return investmentRepository.findByShopOrderIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(orderId, userId)
+                .stream().map(this::mapToDTO).toList();
+    }
+
+    // ---- The same for an animal bought in Livestock ----
+    @Transactional(readOnly = true)
+    public List<InvestmentDTO> getInvestmentsOfLivestock(UUID userId, UUID requestId) {
+        return investmentRepository.findByLivestockRequestIdAndFarmer_User_UserIdAndIsActiveTrueOrderById(requestId, userId)
                 .stream().map(this::mapToDTO).toList();
     }
 
@@ -339,6 +352,16 @@ public class InvestmentService {
         }
     }
 
+    /** A bought animal counts once, and only when the seller noted the sale. */
+    private void requireNewAnimal(UUID userId, UUID requestId) {
+        if (!livestockRequestQueryService.isBoughtBy(userId, requestId)) {
+            throw new BusinessRuleException("This animal was not sold to you yet");
+        }
+        if (!getInvestmentsOfLivestock(userId, requestId).isEmpty()) {
+            throw new BusinessRuleException("This animal is already in your investments");
+        }
+    }
+
     private Farmer getOwnedFarmer(UUID userId) {
         return farmerRepository.findByUser_UserId(userId)
                 .orElseThrow(() -> new RuntimeException("Farmer profile not found for user " + userId));
@@ -383,6 +406,7 @@ public class InvestmentService {
         dto.setDealId(inv.getDealId());
         dto.setStorageBookingId(inv.getStorageBookingId());
         dto.setShopOrderId(inv.getShopOrderId());
+        dto.setLivestockRequestId(inv.getLivestockRequestId());
         dto.setDate(inv.getDate() != null ? inv.getDate().toString() : null);
 
         ParcelCropCycle cycle = inv.getCropCycle();

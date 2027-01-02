@@ -68,13 +68,14 @@ public class AnimalService {
     private final ListingRules rules;
     private final RequestService requestService;
     private final PincodeService pincodeService;
+    private final RatingService ratingService;
 
     public AnimalService(LivestockAnimalRepository animalRepository, LivestockWantedRepository wantedRepository,
                          LivestockKindRepository kindRepository, LivestockBreedRepository breedRepository,
                          LivestockPhotoRepository photoRepository, LivestockRequestRepository requestRepository,
                          LivestockReportRepository reportRepository, LivestockLock lock, LivestockMapper mapper,
                          LivestockNotices notices, ListingRules rules, RequestService requestService,
-                         PincodeService pincodeService) {
+                         PincodeService pincodeService, RatingService ratingService) {
         this.animalRepository = animalRepository;
         this.wantedRepository = wantedRepository;
         this.kindRepository = kindRepository;
@@ -88,6 +89,7 @@ public class AnimalService {
         this.rules = rules;
         this.requestService = requestService;
         this.pincodeService = pincodeService;
+        this.ratingService = ratingService;
     }
 
     @Transactional(readOnly = true)
@@ -160,7 +162,8 @@ public class AnimalService {
                 mine, a.getBreed() == null ? null : a.getBreed().getCode(), a.getCalvings(), a.getIsTrained(),
                 a.getWeightKg(), a.getRaisedFor(), a.getIsVaccinated(), a.getVaccinatedOn(), a.getHealthNote(),
                 a.getEarTag() != null, mine || agreed ? a.getEarTag() : null, a.getDescription(),
-                a.getKind().getRearingOnly(), a.getOwnerName(), photos, open == null ? null : open.getId(),
+                a.getKind().getRearingOnly(), a.getOwnerName(), ratingService.ofUser(a.getOwnerId()), photos,
+                open == null ? null : open.getId(),
                 mine ? a.getPincode().getPincode() : null, mine ? a.getPlace() : null, mine ? a.getStatusNote() : null);
     }
 

@@ -12,6 +12,8 @@ public enum LivestockEventType {
     TAKEN,
     CANCELLED,
     SOLD,
+    /** Only told, it is no step. */
+    RATED,
     EXPIRED,
     /** A new animal fits what the user wants. */
     MATCH,

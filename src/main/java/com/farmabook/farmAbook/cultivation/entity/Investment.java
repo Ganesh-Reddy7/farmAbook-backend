@@ -69,6 +69,10 @@ public class Investment {
     @Column(name = "shop_order_id")
     private UUID shopOrderId;
 
+    /** The request with which an animal was bought that it is the cost of, or null. */
+    @Column(name = "livestock_request_id")
+    private UUID livestockRequestId;
+
     @OneToMany(mappedBy = "investment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Worker> workers = new ArrayList<>();
 

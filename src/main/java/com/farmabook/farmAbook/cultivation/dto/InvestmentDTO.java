@@ -23,4 +23,5 @@ public class InvestmentDTO {
     private UUID dealId; // null unless it is a rent paid in Rent & Buy
     private UUID storageBookingId; // null unless it is the cost of a storage
     private UUID shopOrderId; // null unless it was bought in a shop
+    private UUID livestockRequestId; // null unless it is an animal bought in Livestock
 }

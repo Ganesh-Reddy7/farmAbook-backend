@@ -8,6 +8,7 @@ import com.farmabook.farmAbook.livestock.dto.RequestDetailDTO;
 import com.farmabook.farmAbook.livestock.entity.LivestockAnimal;
 import com.farmabook.farmAbook.livestock.entity.LivestockEvent;
 import com.farmabook.farmAbook.livestock.entity.LivestockRequest;
+import com.farmabook.farmAbook.livestock.enums.LivestockEventType;
 import com.farmabook.farmAbook.livestock.enums.RequestSide;
 import com.farmabook.farmAbook.livestock.enums.RequestStatus;
 import com.farmabook.farmAbook.livestock.repository.LivestockEventRepository;
@@ -36,15 +37,17 @@ public class RequestQueryService {
     private final LivestockReportRepository reportRepository;
     private final LivestockMapper mapper;
     private final LivestockNotices notices;
+    private final RatingService ratingService;
 
     public RequestQueryService(LivestockRequestRepository requestRepository, LivestockEventRepository eventRepository,
                                LivestockReportRepository reportRepository, LivestockMapper mapper,
-                               LivestockNotices notices) {
+                               LivestockNotices notices, RatingService ratingService) {
         this.requestRepository = requestRepository;
         this.eventRepository = eventRepository;
         this.reportRepository = reportRepository;
         this.mapper = mapper;
         this.notices = notices;
+        this.ratingService = ratingService;
     }
 
     /** The latest first. */
@@ -71,14 +74,23 @@ public class RequestQueryService {
                 toDTO(request, side, mapper.firstPhotos(List.of(animal.getId())).get(animal.getId())),
                 LivestockMapper.region(animal.getPincode()), showsPlace ? animal.getPincode().getPincode() : null,
                 showsPlace ? animal.getPlace() : null, showsPlace ? animal.getEarTag() : null,
-                animal.getKind().getRearingOnly(), request.getNote(), request.getReasonNote(), stepsOf(requestId));
+                animal.getKind().getRearingOnly(), request.getNote(), request.getReasonNote(),
+                ratingService.ofRequest(side == RequestSide.SELLER ? request.getBuyerId() : animal.getOwnerId(), requestId),
+                ratingService.isRated(requestId, side == RequestSide.SELLER), stepsOf(requestId));
+    }
+
+    /** For its cost in the investments. */
+    @Transactional(readOnly = true)
+    public boolean isBoughtBy(UUID buyerId, UUID requestId) {
+        return requestRepository.findById(requestId)
+                .filter(q -> q.getBuyerId().equals(buyerId) && q.getStatus() == RequestStatus.SOLD).isPresent();
     }
 
     /** Some steps are told to both sides, but shown once. */
     private List<RequestDetailDTO.Step> stepsOf(UUID requestId) {
         List<RequestDetailDTO.Step> steps = new ArrayList<>();
         for (LivestockEvent e : eventRepository.findByRequest_IdOrderByCreatedAtAsc(requestId)) {
-            if (steps.stream().noneMatch(s -> s.type() == e.getType())) {
+            if (e.getType() != LivestockEventType.RATED && steps.stream().noneMatch(s -> s.type() == e.getType())) {
                 steps.add(new RequestDetailDTO.Step(e.getType(), e.getCreatedAt()));
             }
         }

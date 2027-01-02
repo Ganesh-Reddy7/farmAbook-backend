@@ -141,6 +141,8 @@ One Spring Boot application organised by feature. Base package: `com.farmabook.f
 - A request comes from a buyer, or from a seller who answers a wanted post (`by_seller`); the other side answers within 48 hours. Several buyers can be accepted, as they want to see the animal first. Accepting takes nothing; only marking as sold takes the animals off and closes the requests that no longer fit. Accepted requests end after 14 days.
 - Every step takes `LivestockLock` first: the row of the animal is the only lock for it and all its requests.
 - Phones, the exact place and the ear tag number are only sent once a request was accepted. Agrivo takes no money.
+- After the sale both sides can rate each other once (`RatingService`); the stars and comments are shown with the next animal. `RATED` is only told and no step of a request.
+- A farmer can add a bought animal to the investments (`Investment.livestockRequestId`, also split), once until it is removed. `cultivation` depends on `livestock`, never the other way round. Its vehicle is a normal booking of the services and not connected to the request.
 - All details are what the seller says; the app must say so. Cattle and buffaloes are only for farming, milk and rearing (`rearing_only`), and the seller confirms it (`confirmed`). Never add wild animals or sale for slaughter.
 - Users can report animals and posts; an admin keeps, removes or restores them (`LivestockAdminService`).
 - `livestock_events` is the history of a request and the notices in one. It depends only on `catalog`, `identity` and `common`.
